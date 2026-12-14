@@ -1,5 +1,5 @@
 """Wrap a generated readme.md in GitHub-like markdown-body CSS so it renders as on github.com (local check and preview)."""
-import sys
+import re, sys
 RAW = 'https://raw.githubusercontent.com/MSreeGaneshNaik/MSreeGaneshNaik/main/assets/'
 
 GH_WIDTHS = """<style>.page{padding:16px 0}.box{max-width:none;width:max-content;margin:0 auto;border:0}.hd{display:none}
@@ -10,7 +10,8 @@ GH_WIDTHS = """<style>.page{padding:16px 0}.box{max-width:none;width:max-content
 
 
 def build(md_path, out_path, prefix, gh_widths=False):
-    md = open(md_path).read().replace(RAW, prefix).replace('src="assets/', f'src="{prefix}')
+    md = re.sub(r'https://raw\.githubusercontent\.com/MSreeGaneshNaik/MSreeGaneshNaik/[^/]+/assets/', prefix, open(md_path).read())
+    md = md.replace('src="assets/', f'src="{prefix}')
     md = md.replace('<a href=', '<a target="_blank" rel="noopener" href=')
     page = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>readme.md</title><style>

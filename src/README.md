@@ -19,3 +19,14 @@ python3 src/mobile.py          # rewrites readme.md and assets/
 | `ghpage.py` | Wraps a generated README in GitHub-like CSS to check it locally |
 
 Departure Mono is by Helena Zhang, under the SIL Open Font License (`fonts/DepartureMono-LICENSE.txt`).
+
+## Publishing
+
+Image URLs in the README point at the commit that holds the images, so a change shows up the moment it is pushed
+(a commit's files never change, so nothing can serve a stale copy). Publish in two commits:
+
+```
+python3 src/mobile.py && git add assets src && git commit -m "…"          # 1. the cards
+ASSET_REF=$(git rev-parse HEAD) python3 src/mobile.py                      # 2. the README, pinned to commit 1
+git checkout -- assets && git add readme.md && git commit -m "Point the README at …" && git push
+```

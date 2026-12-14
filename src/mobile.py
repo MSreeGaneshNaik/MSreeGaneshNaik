@@ -5,7 +5,7 @@ the desktop version (floats, same look as before) and a phone version (full-widt
 Below 1012px of viewport (GitHub's own breakpoint) the desktop pieces swap to a 2000x1 transparent sliver,
 and the phone pieces swap in; above it, the reverse. Floats keep the hidden pieces from leaving blank lines.
 """
-import hashlib, os, re
+import os, re
 import mix
 import certs as C
 from mix import (PINS, QUOTE, BIO, LINKEDIN, DMW, P2, P3, UM, SOFT, RRED, RGREEN, GLOW, dm, nudge, traffic,
@@ -14,7 +14,11 @@ from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, rin
 from boot import glitch_css, cursor
 
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo root: writes readme.md and assets/
-RAW = "https://raw.githubusercontent.com/MSreeGaneshNaik/MSreeGaneshNaik/main/assets/"
+# Asset URLs are pinned to the commit that holds them (ASSET_REF), so a push shows up at once: a commit's files never
+# change, so no browser or CDN can serve an older copy. Publish in two commits: the assets, then the readme pointing at
+# that commit (see README.md here). Without ASSET_REF the URLs follow main.
+REF = os.environ.get("ASSET_REF", "main")
+RAW = f"https://raw.githubusercontent.com/MSreeGaneshNaik/MSreeGaneshNaik/{REF}/assets/"
 MQ = "(max-width: 1011px)"
 P_PCT, R_PCT, C_PCT = "36.5%", "56%", "26%"
 CERT_PCT = "29.6%"  # three mini certificates and their 20px float padding fit down to the 563px column at 1012
@@ -228,18 +232,11 @@ def m_chip(label):
 
 
 # ------------------------------------------------------------------ the README
-def ver(name):
-    """A short content stamp for an asset's URL: a card that changed gets a new URL, so browsers and GitHub's image
-    proxy fetch it fresh instead of serving the old one from cache. Font bytes vary between builds and are ignored."""
-    s = open(os.path.join(OUT, "assets", name)).read()
-    return hashlib.sha1(re.sub(r"data:font/woff2;base64,[A-Za-z0-9+/=]+", "", s).encode()).hexdigest()[:8]
-
-
 def pic(desk_src, mob_src, width, align, alt, mob_alt=""):
     """One element: desktop image by default, swapped below the breakpoint."""
     a = f' align="{align}"' if align else ""
-    return (f'<picture><source media="{MQ}" srcset="{RAW}{mob_src}?v={ver(mob_src)}">'
-            f'<img{a} width="{width}" src="assets/{desk_src}?v={ver(desk_src)}" alt="{alt}"></picture>')
+    return (f'<picture><source media="{MQ}" srcset="{RAW}{mob_src}">'
+            f'<img{a} width="{width}" src="{RAW}{desk_src}" alt="{alt}"></picture>')
 
 
 def readme():
@@ -295,7 +292,7 @@ def main():
     for i, p in enumerate(PINS):
         files[f"{i + 1}-{p['key']}.svg"] = pad_top(row(i, p), ROW_GAP)
     # desktop: a partition above the about card (centred in the gap under the pinned column) and one below it
-    ab = pad_bottom(pad_top(about(), 40), 12)  # tighter to the links now that no line sits between them
+    ab = pad_top(about(), 40)  # no padding under it: the links sit GitHub's paragraph gap below the card
     ab = hairline(ab, -21, 0, 880, "t")
     # (the line under the about card, above the links, was removed on desktop at Boss's request)
     files["about.svg"] = ab
@@ -308,7 +305,7 @@ def main():
     for i, p in enumerate(PINS):
         files[f"m-{i + 1}-{p['key']}.svg"] = pad_bottom(m_row(i, p), 10)
     # phone: like desktop, no line between the about card and the links, and a tighter gap there
-    mab = pad_bottom(pad_top(m_about(), 24), 10)
+    mab = pad_top(m_about(), 24)
     files["m-about.svg"] = hairline(mab, -18.25, 0, 360, "t")
     for lab, n in [("Portfolio", "portfolio"), ("LinkedIn", "linkedin"), ("All repositories", "repos")]:
         files[f"m-link-{n}.svg"] = pad_bottom(m_chip(lab), 8)
