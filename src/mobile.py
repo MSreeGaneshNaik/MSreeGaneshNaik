@@ -1,0 +1,325 @@
+"""The profile README, desktop and phone.
+
+GitHub strips CSS from READMEs but keeps <picture>/<source media>. Every element is written twice:
+the desktop version (floats, same look as before) and a phone version (full-width cards with larger type).
+Below 1012px of viewport (GitHub's own breakpoint) the desktop pieces swap to a 2000x1 transparent sliver,
+and the phone pieces swap in; above it, the reverse. Floats keep the hidden pieces from leaving blank lines.
+"""
+import os, re
+import mix
+import certs as C
+from mix import (PINS, QUOTE, BIO, LINKEDIN, DMW, P2, P3, UM, SOFT, RRED, RGREEN, GLOW, dm, nudge, traffic,
+                 portrait, header, row, about, link_chip)
+from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, ring, chip, arrow_ne, wrap_text)
+from boot import glitch_css, cursor
+
+OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo root: writes readme.md and assets/
+RAW = "https://raw.githubusercontent.com/MSreeGaneshNaik/MSreeGaneshNaik/main/assets/"
+MQ = "(max-width: 1011px)"
+P_PCT, R_PCT, C_PCT = "36.5%", "56%", "26%"
+CERT_PCT = "29.6%"  # three mini certificates and their 20px float padding fit down to the 563px column at 1012
+CERT_HEAD_PCT = "93.8%"  # the bar spans a row of three (3 x 29.6% + 40px) at 1280; a few px short at 1012
+CERTS_PAGE = LINKEDIN + "details/certifications/"
+CERT_HEAD_GAP, CERT_HAIR, CERT_GAP = 40, -21, 24.4  # units above the bar, where its partition sits, gutter above each card (20px at 1280)
+M_CERT_HEAD_GAP, M_CERT_HAIR = 24, -17
+ROW_GAP = 4.65  # units above each desktop row, so the pinned column ends level with the portrait
+
+
+def _vb(svg):
+    m = re.search(r'width="([\d.]+)" height="([\d.]+)" viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"', svg)
+    return m, float(m.group(1)), float(m.group(2)), float(m.group(4))
+
+
+def pad_top(svg, g):
+    """Add g units of transparent space above an svg document (viewBox shift, nothing inside moves)."""
+    m, w, h, y0 = _vb(svg)
+    return svg.replace(m.group(0), f'width="{w:g}" height="{h + g:g}" viewBox="0 {y0 - g:g} {w:g} {h + g:g}"', 1)
+
+
+def pad_bottom(svg, g):
+    m, w, h, y0 = _vb(svg)
+    return svg.replace(m.group(0), f'width="{w:g}" height="{h + g:g}" viewBox="0 {y0:g} {w:g} {h + g:g}"', 1)
+
+
+RULE = "#8b949e"
+
+
+def hairline(svg, y, x0, x1, uid):
+    """Insert a faint partition line at user-space y, from x0 to x1 (non-scaling 1px stroke, fades at both ends)."""
+    g = (f'<linearGradient id="hl{uid}" gradientUnits="userSpaceOnUse" x1="{x0}" y1="0" x2="{x1}" y2="0">'
+         f'<stop offset="0" stop-color="{RULE}" stop-opacity="0"/><stop offset=".18" stop-color="{RULE}" stop-opacity=".42"/>'
+         f'<stop offset=".82" stop-color="{RULE}" stop-opacity=".42"/><stop offset="1" stop-color="{RULE}" stop-opacity="0"/></linearGradient>')
+    line = (f'<line x1="{x0}" y1="{y:.2f}" x2="{x1}" y2="{y:.2f}" stroke="url(#hl{uid})" stroke-width="1" '
+            f'vector-effect="non-scaling-stroke" shape-rendering="crispEdges"/>')
+    svg = svg.replace("<defs>", "<defs>" + g, 1)
+    return svg[: svg.rfind("</svg>")] + line + "</svg>"
+
+
+NONE = '<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1" viewBox="0 0 2000 1"/>'
+
+
+# ------------------------------------------------------------------ phone: the portrait card, re-set for a 300-400px column
+def m_portrait():
+    W = 360
+    bar = 40
+    r = 118
+    rr, rfs = 141, 11.5
+    cx, cy = W / 2, bar + 24 + rr + rfs
+    FS = 14.5
+    href, (iw, ih) = engraving(600, q=64, aq=70, keep=mix.ENG_KEEP)
+    dw = 2 * r * 0.95
+    k = dw / 720
+    x0, y0 = cx - dw / 2, cy - r + 8 * r / 154
+    dot_x, dot_y = round(x0 + 435 * k), round(y0 + 462 * k)
+    rtext = "M. SREE GANESH · ANNO MMXXVI · BENGALVRV · IIT BHVBANESWAR · INGENIO ET ARTE · POLYMATH · DESIGNER · TOKENMAXXER · "
+    rcss, rpath, rbody = ring(cx, cy, rr, text=rtext, repeat=1, fs=rfs, fam="DM", weight=400, fill=INK, spin=70)
+    ccss, cbody = chip(dot_x, dot_y, a="@MSreeGanesh", fam="DM", adv=DMW, fs=13.5, pad=10, hpad=14, bg="rgba(26,23,18,.94)", fg=PLASTER,
+                       dot_fill=PLASTER, dot_ring="rgba(26,23,18,.85)", ping_color=RRED, rx=3, left=70)
+    css = (rcss + ccss +
+           glitch_css(mix.GLITCH_EVERY, 0, (-7, 4), (6, -3)) +
+           "@keyframes cur{0%{opacity:1}16.6%{opacity:0}33.3%{opacity:1}50%{opacity:0}66.6%{opacity:1}83.3%,100%{opacity:0}}"
+           ".cur{opacity:0;animation:cur 2.1s step-end .1s forwards}")
+    s = r / 154
+    ty = cy + rr + rfs + 34
+    lh = 23
+    out_y = ty + 28
+    H = out_y + 2 * lh + 26
+    defs = (f'<radialGradient id="ov" cx="50%" cy="36%" r="64%"><stop offset=".3" stop-color="#EFE9DC"/><stop offset="1" stop-color="#DCD4C1"/></radialGradient>'
+            f'<filter id="sh" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>'
+            f'<filter id="rad" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .22  0 0 0 0 1  0 0 0 0 .08  0 0 0 1 0"/></filter>'
+            + GLOW +
+            f'<image id="eimg" x="{x0:.1f}" y="{y0:.1f}" width="{dw:.1f}" height="{dw * ih / iw:.2f}" href="{href}"/>'
+            f'<clipPath id="cc"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath>'
+            f'<clipPath id="card"><rect width="{W}" height="{H}" rx="16"/></clipPath>'
+            f'<clipPath id="b1"><rect x="0" y="{cy - 62 * s:.1f}" width="{W}" height="{22 * s:.1f}"/></clipPath>'
+            f'<clipPath id="b2"><rect x="0" y="{cy + 34 * s:.1f}" width="{W}" height="{13 * s:.1f}"/></clipPath>{rpath}')
+    neon = f' stroke="{INK}" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round"'
+    tx = 22
+    term = (f'<text x="{tx}" y="{ty:.1f}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
+            + dm(f"{tx + 2 * FS * DMW:.1f}", f"{ty:.1f}", "whoami", size=FS, fill=INK) +
+            dm(tx, f"{out_y:.1f}", "M. Sree Ganesh", size=FS, fill=INK) +
+            dm(tx, f"{out_y + lh:.1f}", "polymath, designer, tokenmaxxer", size=FS, fill=UM) +
+            dm(tx, f"{out_y + 2 * lh:.1f}", "iit bhubaneswar ’26 · bengaluru", size=FS, fill=UM) +
+            cursor(tx + 31 * FS * DMW + 3, out_y + 2 * lh, FS, "cur"))
+    body = (f'<g clip-path="url(#card)"><rect width="{W}" height="{H}" fill="{PLASTER}"/>'
+            f'<rect width="{W}" height="{bar}" fill="{P2}"/></g>' + traffic(y=bar / 2, x=22, step=16, r=5)
+            + dm(W / 2, bar / 2 + 4.5, "portrait.svg", size=13, fill=UM, anchor="middle") +
+            f'<ellipse cx="{cx}" cy="{cy + r - 2:.1f}" rx="{108 * s:.1f}" ry="11" fill="rgba(26,23,18,.3)" filter="url(#sh)"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r + 6}" fill="{PLASTER}" stroke="rgba(26,23,18,.5)" stroke-width="1.2"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#ov)" stroke="rgba(26,23,18,.5)" stroke-width="1.2"/>'
+            f'<g clip-path="url(#cc)"><use href="#eimg"/>'
+            f'<g clip-path="url(#b1)"><use class="g1" href="#eimg" filter="url(#rad)"/></g>'
+            f'<g clip-path="url(#b2)"><use class="g2" href="#eimg"/></g></g>'
+            + rbody + cbody + term)
+    return svg_doc(W, round(H), body, css, [], "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
+
+
+# ------------------------------------------------------------------ phone: the ink header
+def m_header():
+    W, H = 360, 40
+    fs = 12.5
+    cw = fs * DMW
+    parts = [("msgn@github", RGREEN), (":", SOFT), ("~", PLASTER), ("$ ", SOFT)]
+    cmd = "ls --pinned"
+    spans, x = "", 16
+    for s, c in parts:
+        spans += f'<tspan fill="{c}">{esc(s)}</tspan>'
+        x += len(s) * cw
+    css = (f"@keyframes ty{{0%{{transform:translateX(0)}}97%,100%{{transform:translateX({len(cmd) * cw:.2f}px)}}}}"
+           f".ty{{transform:translateX({len(cmd) * cw:.2f}px);animation:ty .35s steps({len(cmd)},end) .05s both}}"
+           f"@keyframes cur{{50%{{opacity:0}}}}.cur{{animation:cur 1.05s step-end .5s infinite}}")
+    body = (f'<rect width="{W}" height="{H}" rx="10" fill="{INK}"/>'
+            f'<text x="16" y="24.5" font-family="{FAMILY["DM"]}" font-size="{fs}" xml:space="preserve">{spans}<tspan fill="{PLASTER}">{cmd}</tspan></text>'
+            f'<g class="ty"><rect x="{x:.2f}" y="9" width="{len(cmd) * cw + 3:.2f}" height="22" fill="{INK}"/>'
+            f'<rect class="cur" x="{x + 1:.2f}" y="13" width="2" height="15" fill="{RGREEN}" filter="url(#glow)"/></g>')
+    return svg_doc(W, H, body, css, [], "ls --pinned", GLOW)
+
+
+# ------------------------------------------------------------------ phone: a pinned repo, same reveal, type sized for a phone
+def m_row(i, p):
+    import random as _r
+    W, H = 360, 144
+    t0 = 0.12 + i * 0.10
+    nx, NS, DS = 20, 21, 13.5
+    cw = DS * DMW
+    rng = _r.Random(40 + i)
+    ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    css = []
+    clip_from, clip_to = "inset(0 100% 0 0 round 12px 0 0 12px)", "inset(0 0 0 0 round 12px 0 0 12px)"
+    css.append(f"@keyframes rv{{from{{clip-path:{clip_from};-webkit-clip-path:{clip_from}}}to{{clip-path:{clip_to};-webkit-clip-path:{clip_to}}}}}"
+               f".rv{{animation:rv .3s cubic-bezier(.2,.8,.2,1) {t0:.2f}s both}}")
+    name = p["name"]
+    n = 7
+    frames = []
+    for k in range(n):
+        fixed = int(k / n * len(name))
+        frames.append(name[:fixed] + "".join(c if c in "- " else rng.choice(ALNUM) for c in name[fixed:]))
+    frames.append(name)
+    fstart, step = t0 + 0.08, 0.035
+    total = fstart + len(frames) * step + 0.01
+    names = ""
+    for k, f in enumerate(frames):
+        s_, e_ = fstart + k * step, fstart + (k + 1) * step
+        last = k == len(frames) - 1
+        if last:
+            kf = f"0%{{opacity:0}}{100 * s_ / total:.2f}%{{opacity:1}}100%{{opacity:1}}"
+        elif k == 0:
+            kf = f"0%{{opacity:1}}{100 * e_ / total:.2f}%{{opacity:0}}100%{{opacity:0}}"
+        else:
+            kf = f"0%{{opacity:0}}{100 * s_ / total:.2f}%{{opacity:1}}{100 * e_ / total:.2f}%{{opacity:0}}100%{{opacity:0}}"
+        css.append(f"@keyframes n{k}{{{kf}}}.n{k}{{opacity:{1 if last else 0};animation:n{k} {total:.2f}s step-end both}}")
+        names += f'<g class="n{k}">' + dm(nx, 38, f, size=NS, fill=INK) + '</g>'
+    lines = wrap_text(p["desc"], int((W - 2 * nx) / cw))[:3]
+    desc, t = "", t0 + 0.2
+    for j, line in enumerate(lines):
+        y = 88 + j * 19.5
+        w = len(line) * cw
+        dur = round(max(.08, len(line) * 0.0035), 2)
+        css.append(f"@keyframes ty{j}{{0%{{transform:scaleX(1)}}97%,100%{{transform:scaleX(0)}}}}"
+                   f".ty{j}{{transform:scaleX(0);transform-origin:{nx + w + 2:.1f}px 0;animation:ty{j} {dur:.2f}s steps({len(line)},end) {t:.2f}s both}}")
+        desc += (dm(nx, f"{y:.1f}", line, size=DS, fill=UM) +
+                 f'<rect class="ty{j}" x="{nx - 1}" y="{y - 13:.1f}" width="{w + 3:.1f}" height="18" fill="{PLASTER}"/>')
+        t += dur + 0.02
+    css.append(f"@keyframes dg{{from{{opacity:0}}to{{opacity:1}}}}.dg{{animation:dg .03s linear {t0 + 0.19:.2f}s both}}")
+    css.append(f"@keyframes fi{{from{{opacity:0}}to{{opacity:1}}}}.fi{{animation:fi .2s ease-out {t0 + 0.15:.2f}s both}}")
+    meta = f'{p["lang"]} · pinned'
+    body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
+            + names +
+            f'<g class="fi">' + dm(nx, 61, meta, size=12.5, fill=UM) + '</g>'
+            + f'<g class="dg">{desc}</g></g>')
+    return svg_doc(W, H, body, "".join(css), [], f'{p["name"]}: {p["desc"]}')
+
+
+# ------------------------------------------------------------------ phone: cat about.md
+def m_about():
+    W = 360
+    FS, lh = 14, 22
+    per = int((W - 44) / (FS * DMW))
+    qlines = ["A jack of all trades", "is a master of none,", "but oftentimes better", "than a master of one."]
+    blines = wrap_text(BIO, per)
+    neon = f' stroke="{INK}" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round"'
+    x = 22
+    y_cmd, y_h = 40, 80
+    y = y_h + 36
+    body = (f'<text x="{x}" y="{y_cmd}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
+            + dm(f"{x + 2 * FS * DMW:.1f}", y_cmd, "cat about.md", size=FS, fill=UM) +
+            dm(x, y_h, "A polymath.", size=21, fill=INK))
+    for l in qlines:
+        body += dm(x, y, ">", size=FS, fill=UM) + dm(f"{x + 2 * FS * DMW:.1f}", y, l, size=FS, fill=INK)
+        y += lh
+    y += 12
+    for l in blines:
+        body += dm(x, y, l, size=FS, fill=INK)
+        y += lh
+    H = y - lh + 30
+    body = f'<rect width="{W}" height="{H}" rx="16" fill="{PLASTER}"/>' + body
+    return svg_doc(W, H, body, "", [], "A polymath. " + QUOTE + " " + BIO)
+
+
+def m_chip(label):
+    W, H = 360, 52
+    FS = 16
+    tw = len(label) * FS * DMW
+    x = (W - tw - 20) / 2
+    body = (f'<rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
+            + dm(f"{x:.1f}", 32, label, size=FS, fill=INK) +
+            arrow_ne(x + tw + 9, 20, 11, RRED, 1.7))
+    return svg_doc(W, H, body, "", [], label)
+
+
+# ------------------------------------------------------------------ the README
+def pic(desk_src, mob_src, width, align, alt, mob_alt=""):
+    """One element: desktop image by default, swapped below the breakpoint."""
+    a = f' align="{align}"' if align else ""
+    return (f'<picture><source media="{MQ}" srcset="{RAW}{mob_src}">'
+            f'<img{a} width="{width}" src="assets/{desk_src}" alt="{alt}"></picture>')
+
+
+def readme():
+    L = ["<!-- built from the Portrait section of https://msreeganesh.netlify.app -->",
+         "<!-- desktop and phone: each piece is a <picture>; below 1012px the desktop pieces become a 1px sliver and the phone pieces appear -->",
+         "", "<p>"]
+    port_alt = "M. Sree Ganesh, an engraved portrait tagged @MSreeGanesh, aka Mr.Robot"
+    # desktop: floats (a hidden float leaves no blank line on a phone)
+    L.append(f'<a href="{SITE}">' + pic("portrait.svg", "none.svg", P_PCT, "left", port_alt) + '</a>')
+    L.append(f'<a href="{GH}?tab=repositories">' + pic("header.svg", "none.svg", R_PCT, "left", "ls --pinned") + '</a>')
+    for i, p in enumerate(PINS):
+        L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic(f"{i + 1}-{p['key']}.svg", "none.svg", R_PCT, "left",
+                                                                  f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
+    # phone: full-width cards, invisible on desktop
+    L.append(f'<a href="{SITE}">' + pic("none.svg", "m-portrait.svg", "100%", "right", port_alt) + '</a>')
+    L.append(f'<a href="{GH}?tab=repositories">' + pic("none.svg", "m-header.svg", "100%", "right", "ls --pinned") + '</a>')
+    for i, p in enumerate(PINS):
+        L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic("none.svg", f"m-{i + 1}-{p['key']}.svg", "100%", "right",
+                                                                  f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
+    L += ["</p>", "",
+          f'<p><a href="{SITE}">' + pic("about.svg", "m-about.svg", "100%", None, f"A polymath. {esc(QUOTE)} {esc(BIO)}") + '</a></p>', "",
+          "<p>"]
+    chips = [("Portfolio", SITE, "link-portfolio.svg", "m-link-portfolio.svg"),
+             ("LinkedIn", LINKEDIN, "link-linkedin.svg", "m-link-linkedin.svg"),
+             ("All repositories", f"{GH}?tab=repositories", "link-repos.svg", "m-link-repos.svg")]
+    for label, href, d, m in chips:
+        L.append(f'<a href="{href}">' + pic(d, "none.svg", C_PCT, "left", label) + '</a>')
+    for label, href, d, m in chips:
+        L.append(f'<a href="{href}">' + pic("none.svg", m, "100%", "right", label) + '</a>')
+    L += ["</p>", ""]
+    certs = C.load()
+    if certs:
+        # one block, like the hero: desktop floats (bar, then cards two to a row), then the phone's full-width floats
+        L.append("<p>")
+        L.append(f'<a href="{CERTS_PAGE}">' + pic("cert-header.svg", "none.svg", CERT_HEAD_PCT, "left", C.CMD) + '</a>')
+        for i, c in enumerate(certs):
+            L.append(f'<a href="{c["url"]}">' + pic(f"{C.slug(i, c)}.svg", "none.svg", CERT_PCT, "left", esc(C.label(c))) + '</a>')
+        L.append(f'<a href="{CERTS_PAGE}">' + pic("none.svg", "m-cert-header.svg", "100%", "right", C.CMD) + '</a>')
+        for i, c in enumerate(certs):
+            L.append(f'<a href="{c["url"]}">' + pic("none.svg", f"m-{C.slug(i, c)}.svg", "100%", "right", esc(C.label(c))) + '</a>')
+        L += ["</p>", ""]
+    return "\n".join(L)
+
+
+def ab_h(svg):
+    m = re.search(r'height="([\d.]+)" viewBox', svg)
+    return float(m.group(1))
+
+
+def main():
+    os.makedirs(f"{OUT}/assets", exist_ok=True)
+    files = {"portrait.svg": portrait(), "header.svg": header()}
+    for i, p in enumerate(PINS):
+        files[f"{i + 1}-{p['key']}.svg"] = pad_top(row(i, p), ROW_GAP)
+    # desktop: a partition above the about card (centred in the gap under the pinned column) and one below it
+    ab = pad_bottom(pad_top(about(), 40), 12)  # tighter to the links now that no line sits between them
+    ab = hairline(ab, -21, 0, 880, "t")
+    # (the line under the about card, above the links, was removed on desktop at Boss's request)
+    files["about.svg"] = ab
+    files["link-portfolio.svg"] = link_chip("Portfolio")
+    files["link-linkedin.svg"] = link_chip("LinkedIn")
+    files["link-repos.svg"] = link_chip("All repositories")
+    files["none.svg"] = NONE
+    files["m-portrait.svg"] = pad_bottom(m_portrait(), 10)
+    files["m-header.svg"] = hairline(pad_top(pad_bottom(m_header(), 10), 24), -17, 0, 360, "t")
+    for i, p in enumerate(PINS):
+        files[f"m-{i + 1}-{p['key']}.svg"] = pad_bottom(m_row(i, p), 10)
+    mab = pad_bottom(pad_top(m_about(), 24), 30)
+    mh = ab_h(mab) - 24 - 30
+    mab = hairline(mab, -18.25, 0, 360, "t")
+    files["m-about.svg"] = hairline(mab, mh + 24.8, 0, 360, "b")
+    for lab, n in [("Portfolio", "portfolio"), ("LinkedIn", "linkedin"), ("All repositories", "repos")]:
+        files[f"m-link-{n}.svg"] = pad_bottom(m_chip(lab), 8)
+    certs = C.load()
+    if certs:
+        files["cert-header.svg"] = hairline(pad_top(C.header(), CERT_HEAD_GAP), CERT_HAIR, 0, 800, "c")
+        files["m-cert-header.svg"] = hairline(pad_top(pad_bottom(C.m_header(), 10), M_CERT_HEAD_GAP), M_CERT_HAIR, 0, 360, "c")
+        for i, c in enumerate(certs):
+            files[f"{C.slug(i, c)}.svg"] = pad_top(C.desk(i, c), CERT_GAP)  # same gutter under the bar and between rows
+            files[f"m-{C.slug(i, c)}.svg"] = pad_bottom(C.mobile(i, c), 10)
+    total = 0
+    for n, s in files.items():
+        open(f"{OUT}/assets/{n}", "w").write(s)
+        total += len(s.encode())
+    open(f"{OUT}/readme.md", "w").write(readme())
+    print(len(files), "files", total // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,12 @@
+[
+ {"issuer": "Anthropic", "name": "Claude 101", "date": "Dec 2026", "id": "c71668765569c628f1cc78e0a0617d1b",
+  "url": "https://academy.claude.com/verify/c71668765569c628f1cc78e0a0617d1b", "img": "certs_img/claude-101.jpg"},
+ {"issuer": "Anthropic", "name": "Claude Code in action", "date": "Dec 2026", "id": "04d70c56e328e3533302e7f16d3ca2d7",
+  "url": "https://academy.claude.com/verify/04d70c56e328e3533302e7f16d3ca2d7", "img": "certs_img/claude-code-in-action.jpg"},
+ {"issuer": "Anthropic", "name": "AI Fluency: Framework and foundations", "date": "Dec 2026", "id": "1593164dd68da78489166529c89787fb",
+  "url": "https://academy.claude.com/verify/1593164dd68da78489166529c89787fb", "img": "certs_img/ai-fluency.jpg"},
+ {"issuer": "Google", "name": "Build Real World AI Applications with Gemini and Imagen", "date": "Jul 2025", "id": "16931340",
+  "url": "https://www.skills.google/public_profiles/c2d9f27b-e9ee-45ae-86f8-493732c3d9c4/badges/16931340", "img": "certs_img/gemini-imagen.jpg"},
+ {"issuer": "Google", "name": "Prompt Design in Vertex AI", "date": "Jun 2025", "id": "16552867",
+  "url": "https://www.skills.google/public_profiles/c2d9f27b-e9ee-45ae-86f8-493732c3d9c4/badges/16552867", "img": "certs_img/vertex-prompt-design.jpg"}
+]
