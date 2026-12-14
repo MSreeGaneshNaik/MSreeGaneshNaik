@@ -8,7 +8,7 @@ and the phone pieces swap in; above it, the reverse. Floats keep the hidden piec
 import os, re
 import mix
 import certs as C
-from mix import (PINS, QUOTE, BIO, LINKEDIN, DMW, P2, P3, UM, SOFT, RRED, RGREEN, GLOW, dm, nudge, traffic,
+from mix import (PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
                  portrait, header, row, about, link_chip)
 from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, ring, chip, arrow_ne, wrap_text)
 from boot import glitch_css, cursor
@@ -24,8 +24,8 @@ P_PCT, R_PCT, C_PCT = "36.5%", "56%", "26%"
 CERT_PCT = "29.6%"  # three mini certificates and their 20px float padding fit down to the 563px column at 1012
 CERT_HEAD_PCT = "93.8%"  # the bar spans a row of three (3 x 29.6% + 40px) at 1280; a few px short at 1012
 CERTS_PAGE = LINKEDIN + "details/certifications/"
-CERT_HEAD_GAP, CERT_HAIR, CERT_GAP = 40, -21, 24.4  # units above the bar, where its partition sits, gutter above each card (20px at 1280)
-M_CERT_HEAD_GAP, M_CERT_HAIR = 24, -17
+CERT_HEAD_GAP, CERT_GAP = 40, 24.4  # units above the bar, gutter above each card (20px at 1280)
+M_CERT_HEAD_GAP = 24
 ROW_GAP = 4.65  # units above each desktop row, so the pinned column ends level with the portrait
 
 
@@ -232,7 +232,7 @@ def m_chip(label):
 
 
 # ------------------------------------------------------------------ the README
-def pic(desk_src, mob_src, width, align, alt, mob_alt=""):
+def pic(desk_src, mob_src, width, align, alt):
     """One element: desktop image by default, swapped below the breakpoint."""
     a = f' align="{align}"' if align else ""
     return (f'<picture><source media="{MQ}" srcset="{RAW}{mob_src}">'
@@ -281,21 +281,26 @@ def readme():
     return "\n".join(L)
 
 
-def ab_h(svg):
-    m = re.search(r'height="([\d.]+)" viewBox', svg)
-    return float(m.group(1))
+def check_fits(col=578):
+    """GitHub's narrowest desktop README column is 578px (a 1012px window). A row of floats wider than that wraps
+    and breaks the layout without any error, so refuse to build instead. Each float carries 20px of padding."""
+    pct = lambda p: float(p.rstrip("%")) / 100
+    rows = {"portrait and pinned": [P_PCT, R_PCT], "links": [C_PCT] * 3, "certificates": [CERT_PCT] * 3,
+            "certifications bar": [CERT_HEAD_PCT]}
+    for name, widths in rows.items():
+        need = sum(pct(w) * col + 20 for w in widths)
+        assert need <= col, f"{name}: {need:.0f}px of floats in a {col}px column"
 
 
 def main():
+    check_fits()
     os.makedirs(f"{OUT}/assets", exist_ok=True)
     files = {"portrait.svg": portrait(), "header.svg": header()}
     for i, p in enumerate(PINS):
         files[f"{i + 1}-{p['key']}.svg"] = pad_top(row(i, p), ROW_GAP)
-    # desktop: a partition above the about card (centred in the gap under the pinned column) and one below it
-    ab = pad_top(about(), 40)  # no padding under it: the links sit GitHub's paragraph gap below the card
-    ab = hairline(ab, -21, 0, 880, "t")
-    # (the line under the about card, above the links, was removed on desktop at Boss's request)
-    files["about.svg"] = ab
+    # desktop: one partition line, above the about card (centred in the gap under the pinned column); none under it,
+    # and no padding: the links sit GitHub's paragraph gap below the card
+    files["about.svg"] = hairline(pad_top(about(), 40), -21, 0, 880, "t")
     files["link-portfolio.svg"] = link_chip("Portfolio")
     files["link-linkedin.svg"] = link_chip("LinkedIn")
     files["link-repos.svg"] = link_chip("All repositories")

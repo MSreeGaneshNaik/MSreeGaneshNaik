@@ -28,5 +28,9 @@ Image URLs in the README point at the commit that holds the images, so a change 
 ```
 python3 src/mobile.py && git add assets src && git commit -m "…"          # 1. the cards
 ASSET_REF=$(git rev-parse HEAD) python3 src/mobile.py                      # 2. the README, pinned to commit 1
-git checkout -- assets && git add readme.md && git commit -m "Point the README at …" && git push
+git add readme.md && git commit -m "Point the README at …" && git push
 ```
+
+The build is repeatable: the same source gives the same bytes, so step 2 changes only `readme.md`. Before writing
+anything it also checks that every row of floats fits GitHub's narrowest desktop column (578px at a 1012px window),
+since a row that is too wide wraps without any error.

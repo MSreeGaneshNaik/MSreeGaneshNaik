@@ -8,8 +8,8 @@ Cards open like the pinned rows (left to right), cascade 100ms apart; reduced mo
 """
 import base64, io, json, math, os
 from PIL import Image
-from mix import DMW, UM, SOFT, RGREEN, GLOW, dm, nudge
-from common import INK, PLASTER, FAMILY, esc, svg_doc, arrow_ne, wrap_text
+from mix import DMW, UM, SOFT, RGREEN, GLOW, dm
+from common import INK, PLASTER, FAMILY, esc, svg_doc, wrap_text
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "certs.json")

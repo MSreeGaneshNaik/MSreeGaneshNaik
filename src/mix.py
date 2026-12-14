@@ -1,9 +1,8 @@
-"""The mix: look 1's plaster-and-ink palette and round medallion, look 5's terminal structure,
-set in Departure Mono, with radium red and radium green as the only accents. No stats."""
-import os
+"""The desktop cards: plaster-and-ink palette, the round medallion and a terminal structure, set in Departure Mono,
+with radium red and radium green as the only accents. mobile.py assembles them into the README."""
 from common import *
+from boot import glitch_css, cursor
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build", "mix")  # the first, desktop-only take
 DMW = 350 / 550                     # Departure Mono advance, in em
 P2, P3 = "#DCD6C6", "#CDC6B3"       # plaster tone steps (look 1)
 UM = "#5E584C"                      # umber that holds 4.5:1 on plaster
@@ -22,8 +21,6 @@ PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026), descrip
          desc="Speak. Whisper transcribes, T5 fixes the grammar, DistilBERT reads your mental state, and it talks back."),
 ]
 
-from boot import glitch_css, cursor
-
 GLITCH_EVERY = 6  # seconds between the portrait's glitches (was 9)
 ENG_KEEP = 0.82  # the round frame shows the top 80.4% of the engraving; the rest is clipped away, so it isn't shipped
 GLOW = ('<filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/>'
@@ -33,11 +30,6 @@ GLOW = ('<filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGau
 def dm(x, y, s, size=11, fill=INK, anchor="start"):
     a = f' text-anchor="{anchor}"' if anchor != "start" else ""
     return f'<text x="{x}" y="{y}" font-family="{FAMILY["DM"]}" font-size="{size}" fill="{fill}"{a} xml:space="preserve">{esc(s)}</text>'
-
-
-def nudge(cls, delay):
-    return (f"@keyframes {cls}{{0%,84%,100%{{transform:translate(0,0)}}88%{{transform:translate(3px,-3px)}}92%{{transform:translate(0,0)}}}}"
-            f".{cls}{{animation:{cls} 6s ease-in-out {delay:.1f}s infinite}}")
 
 
 def traffic(y=22, x=24, step=17, r=5.5):
@@ -167,7 +159,7 @@ def row(i, p):
         desc += (dm(nx, y, line, fill=UM) +
                  f'<rect class="ty{j}" x="{nx - 1}" y="{y - 12}" width="{w + 3:.1f}" height="16" fill="{PLASTER}"/>')
         t += dur + 0.02
-    # 4. the labels and the arrow settle with the text; the arrow nudges now and then afterwards
+    # 4. the labels settle with the text
     css.append(f"@keyframes dg{{from{{opacity:0}}to{{opacity:1}}}}.dg{{animation:dg .03s linear {t0 + 0.19:.2f}s both}}")
     css.append(f"@keyframes fi{{from{{opacity:0}}to{{opacity:1}}}}.fi{{animation:fi .2s ease-out {t0 + 0.15:.2f}s both}}")
     lang_x = nx + len(name) * 22 * DMW + 12
@@ -218,41 +210,3 @@ def link_chip(label):
             + dm(f"{x:.1f}", 29.5, label, size=FS, fill=INK) +
             arrow_ne(x + tw + 8, 18, 10, RRED, 1.6))
     return svg_doc(W, H, body, "", [], label)
-
-
-def readme():
-    lines = ["<!-- built from the Portrait section of https://msreeganesh.netlify.app -->", "", "<p>",
-             f'<a href="{SITE}"><img align="left" width="38%" src="assets/portrait.svg" '
-             f'alt="M. Sree Ganesh, an engraved portrait tagged @MSreeGanesh, aka Mr.Robot"></a>',
-             f'<a href="{GH}?tab=repositories"><img width="58%" src="assets/header.svg" alt="ls --pinned"></a><br>']
-    for i, p in enumerate(PINS):
-        br = "<br>" if i < len(PINS) - 1 else ""
-        lines.append(f'<a href="{GH}/{p["name"]}"><img width="58%" src="assets/{i + 1}-{p["key"]}.svg" '
-                     f'alt="{esc(p["name"])}: {esc(p["desc"])}"></a>{br}')
-    lines += ["</p>", "",
-              f'<p><a href="{SITE}"><img width="100%" src="assets/about.svg" alt="A polymath. {esc(QUOTE)} {esc(BIO)}"></a></p>', "",
-              f'<p><a href="{SITE}"><img width="26%" src="assets/link-portfolio.svg" alt="Portfolio"></a> '
-              f'<a href="{LINKEDIN}"><img width="26%" src="assets/link-linkedin.svg" alt="LinkedIn"></a> '
-              f'<a href="{GH}?tab=repositories"><img width="26%" src="assets/link-repos.svg" alt="All repositories"></a></p>', ""]
-    return "\n".join(lines)
-
-
-def main():
-    os.makedirs(f"{OUT}/assets", exist_ok=True)
-    files = {"portrait.svg": portrait(), "header.svg": header()}
-    for i, p in enumerate(PINS):
-        files[f"{i + 1}-{p['key']}.svg"] = row(i, p)
-    files["about.svg"] = about()
-    files["link-portfolio.svg"] = link_chip("Portfolio")
-    files["link-linkedin.svg"] = link_chip("LinkedIn")
-    files["link-repos.svg"] = link_chip("All repositories")
-    total = 0
-    for n, s in files.items():
-        open(f"{OUT}/assets/{n}", "w").write(s)
-        total += len(s.encode())
-    open(f"{OUT}/README.md", "w").write(readme())
-    print(len(files), "svgs", total // 1024, "KB")
-
-
-if __name__ == "__main__":
-    main()
