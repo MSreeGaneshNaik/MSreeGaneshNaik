@@ -6,7 +6,7 @@ mat with a caption (issuer · month). Phone: the bar, then one full-width plaste
 the mini image on the left, its name, issuer and month on the right, so the name stays readable at phone size.
 Cards open like the pinned rows (left to right), cascade 100ms apart; reduced motion shows the end state.
 """
-import base64, io, json, os
+import base64, io, json, math, os
 from PIL import Image
 from mix import DMW, UM, SOFT, RGREEN, GLOW, dm, nudge
 from common import INK, PLASTER, FAMILY, esc, svg_doc, arrow_ne, wrap_text
@@ -14,6 +14,7 @@ from common import INK, PLASTER, FAMILY, esc, svg_doc, arrow_ne, wrap_text
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "certs.json")
 CMD = "ls ~/certifications"
+SHEEN_EVERY = 4  # seconds between the glow passes over each certificate
 TRIM = {"vertex-prompt-design.jpg": 4}  # rows of screenshot edge under the badge's colour bar
 
 
@@ -88,11 +89,28 @@ def _open(i):
                 f"@keyframes fi{{from{{opacity:0}}to{{opacity:1}}}}.fi{{animation:fi .2s ease-out {t0 + 0.18:.2f}s both}}"]
 
 
-def _image(href, x, y, w, h, uid):
-    """The certificate, clipped to soft corners, with a hairline edge so a white badge still reads on plaster."""
-    return (f'<clipPath id="ci{uid}"><rect x="{x}" y="{y}" width="{w}" height="{h:.2f}" rx="6"/></clipPath>'
-            f'<image x="{x}" y="{y}" width="{w}" height="{h:.2f}" href="{href}" clip-path="url(#ci{uid})" preserveAspectRatio="xMidYMid slice"/>'
-            f'<rect x="{x}" y="{y}" width="{w}" height="{h:.2f}" rx="6" fill="none" stroke="rgba(26,23,18,.16)" stroke-width="1" vector-effect="non-scaling-stroke"/>')
+def _image(href, x, y, w, h, uid, t):
+    """The certificate, clipped to soft corners, with a hairline edge so a white badge still reads on plaster.
+    It arrives the way Claude Academy shows a badge on its verification page: it settles in from 94% scale while
+    fading up (0.5s, ease-out-quart), then a soft white sheen sweeps across it (1.2s), and again every SHEEN_EVERY
+    seconds; the cards' sheens follow one another left to right because the cards open 100ms apart.
+    Reduced motion shows the badge still, with no sheen. Returns (css, markup)."""
+    cx, cy = x + w / 2, y + h / 2
+    a = math.radians(105)                    # CSS 105deg: to the right and a little down
+    dx, dy = math.sin(a), -math.cos(a)
+    L = (w * abs(dx) + h * abs(dy)) / 2      # half the CSS gradient line for this box
+    css = (f"@keyframes be{{from{{transform:scale(.94);opacity:0}}to{{transform:none;opacity:1}}}}"
+           f".be{{transform-origin:{cx:.1f}px {cy:.1f}px;animation:be .5s cubic-bezier(.165,.84,.44,1) {t:.2f}s both}}"
+           f"@keyframes bs{{0%{{transform:translateX({-1.2 * w:.1f}px);animation-timing-function:ease-out}}"
+           f"{100 * 1.2 / SHEEN_EVERY:.1f}%,100%{{transform:translateX({1.2 * w:.1f}px)}}}}"
+           f".bs{{transform:translateX({1.2 * w:.1f}px);animation:bs {SHEEN_EVERY}s linear {t + .5:.2f}s infinite}}")
+    sheen = ''.join(f'<stop offset="{o}" stop-color="#fff" stop-opacity="{op}"/>' for o, op in ((0, 0), (.42, 0), (.5, .5), (.58, 0), (1, 0)))
+    return css, (f'<clipPath id="ci{uid}"><rect x="{x}" y="{y}" width="{w}" height="{h:.2f}" rx="6"/></clipPath>'
+                 f'<linearGradient id="sg{uid}" gradientUnits="userSpaceOnUse" x1="{cx - dx * L:.1f}" y1="{cy - dy * L:.1f}" '
+                 f'x2="{cx + dx * L:.1f}" y2="{cy + dy * L:.1f}">{sheen}</linearGradient>'
+                 f'<g class="be"><image x="{x}" y="{y}" width="{w}" height="{h:.2f}" href="{href}" clip-path="url(#ci{uid})" preserveAspectRatio="xMidYMid slice"/>'
+                 f'<g clip-path="url(#ci{uid})"><rect class="bs" x="{x}" y="{y}" width="{w}" height="{h:.2f}" fill="url(#sg{uid})"/></g>'
+                 f'<rect x="{x}" y="{y}" width="{w}" height="{h:.2f}" rx="6" fill="none" stroke="rgba(26,23,18,.16)" stroke-width="1" vector-effect="non-scaling-stroke"/></g>')
 
 
 # ------------------------------------------------------------------ desktop: a mini certificate on a plaster mat
@@ -103,8 +121,10 @@ def desk(i, c):
     cap_y = mat + ih + 25
     H = round(cap_y + 14)
     t0, css = _open(i)
+    icss, img = _image(thumb(c, 540), mat, mat, iw, ih, i, t0 + .15)
+    css.append(icss)
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
-            + _image(thumb(c, 540), mat, mat, iw, ih, i) +
+            + img +
             '<g class="fi">' + dm(mat + 3, f"{cap_y:.1f}", caption(c), size=12.5, fill=UM) + '</g></g>')
     return svg_doc(W, H, body, "".join(css), [], label(c))
 
@@ -130,7 +150,9 @@ def mobile(i, c):
         title += (dm(x, f"{y:.1f}", line, size=fs, fill=INK) +
                   f'<rect class="ty{j}" x="{x - 1}" y="{y - fs * 0.95:.1f}" width="{w + 4:.1f}" height="{fs * 1.3:.1f}" fill="{PLASTER}"/>')
         t += dur + 0.02
+    icss, img = _image(thumb(c, 400), pad, pad, tw, th, i, t0 + .15)
+    css.append(icss)
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
-            + _image(thumb(c, 400), pad, pad, tw, th, i) + title +
+            + img + title +
             '<g class="fi">' + dm(x, H - pad - 6, caption(c), size=12, fill=UM) + '</g></g>')
     return svg_doc(W, H, body, "".join(css), [], label(c))
