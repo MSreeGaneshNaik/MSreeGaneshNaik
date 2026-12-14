@@ -314,8 +314,9 @@ def main():
         files[f"m-link-{n}.svg"] = pad_bottom(m_chip(lab), 8)
     certs = C.load()
     if certs:
-        files["cert-header.svg"] = hairline(pad_top(C.header(), CERT_HEAD_GAP), CERT_HAIR, 0, 800, "c")
-        files["m-cert-header.svg"] = hairline(pad_top(pad_bottom(C.m_header(), 10), M_CERT_HEAD_GAP), M_CERT_HAIR, 0, 360, "c")
+        # no partition line under the links: the about card, its links and the certifications read as one run
+        files["cert-header.svg"] = pad_top(C.header(), CERT_HEAD_GAP)
+        files["m-cert-header.svg"] = pad_top(pad_bottom(C.m_header(), 10), M_CERT_HEAD_GAP)
         for i, c in enumerate(certs):
             files[f"{C.slug(i, c)}.svg"] = pad_top(C.desk(i, c), CERT_GAP)  # same gutter under the bar and between rows
             files[f"m-{C.slug(i, c)}.svg"] = pad_bottom(C.mobile(i, c), 10)
