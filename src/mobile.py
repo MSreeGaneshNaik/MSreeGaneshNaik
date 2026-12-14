@@ -5,7 +5,7 @@ the desktop version (floats, same look as before) and a phone version (full-widt
 Below 1012px of viewport (GitHub's own breakpoint) the desktop pieces swap to a 2000x1 transparent sliver,
 and the phone pieces swap in; above it, the reverse. Floats keep the hidden pieces from leaving blank lines.
 """
-import os, re
+import hashlib, os, re
 import mix
 import certs as C
 from mix import (PINS, QUOTE, BIO, LINKEDIN, DMW, P2, P3, UM, SOFT, RRED, RGREEN, GLOW, dm, nudge, traffic,
@@ -228,11 +228,18 @@ def m_chip(label):
 
 
 # ------------------------------------------------------------------ the README
+def ver(name):
+    """A short content stamp for an asset's URL: a card that changed gets a new URL, so browsers and GitHub's image
+    proxy fetch it fresh instead of serving the old one from cache. Font bytes vary between builds and are ignored."""
+    s = open(os.path.join(OUT, "assets", name)).read()
+    return hashlib.sha1(re.sub(r"data:font/woff2;base64,[A-Za-z0-9+/=]+", "", s).encode()).hexdigest()[:8]
+
+
 def pic(desk_src, mob_src, width, align, alt, mob_alt=""):
     """One element: desktop image by default, swapped below the breakpoint."""
     a = f' align="{align}"' if align else ""
-    return (f'<picture><source media="{MQ}" srcset="{RAW}{mob_src}">'
-            f'<img{a} width="{width}" src="assets/{desk_src}" alt="{alt}"></picture>')
+    return (f'<picture><source media="{MQ}" srcset="{RAW}{mob_src}?v={ver(mob_src)}">'
+            f'<img{a} width="{width}" src="assets/{desk_src}?v={ver(desk_src)}" alt="{alt}"></picture>')
 
 
 def readme():
@@ -300,10 +307,9 @@ def main():
     files["m-header.svg"] = hairline(pad_top(pad_bottom(m_header(), 10), 24), -17, 0, 360, "t")
     for i, p in enumerate(PINS):
         files[f"m-{i + 1}-{p['key']}.svg"] = pad_bottom(m_row(i, p), 10)
-    mab = pad_bottom(pad_top(m_about(), 24), 30)
-    mh = ab_h(mab) - 24 - 30
-    mab = hairline(mab, -18.25, 0, 360, "t")
-    files["m-about.svg"] = hairline(mab, mh + 24.8, 0, 360, "b")
+    # phone: like desktop, no line between the about card and the links, and a tighter gap there
+    mab = pad_bottom(pad_top(m_about(), 24), 10)
+    files["m-about.svg"] = hairline(mab, -18.25, 0, 360, "t")
     for lab, n in [("Portfolio", "portfolio"), ("LinkedIn", "linkedin"), ("All repositories", "repos")]:
         files[f"m-link-{n}.svg"] = pad_bottom(m_chip(lab), 8)
     certs = C.load()
