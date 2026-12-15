@@ -27,9 +27,11 @@ CERT_HEAD_PCT = "93.8%"  # the bar spans a row of three (3 x 29.6% + 40px) at 12
 CERTS_PAGE = LINKEDIN + "details/certifications/"
 CERT_HEAD_GAP, CERT_GAP = 40, 24.4  # units above the bar, gutter above each card (20px at 1280)
 M_CERT_HEAD_GAP = 24
-# the yearbook: the same 40 units above its bar as above the certifications bar, and under the bar the certificates'
-# gutter (20px at 1280): 24.4 units of a 29.6% card is 23.1 units of a 93.8% one
-YB_HEAD_GAP, YB_GAP, M_YB_HEAD_GAP = 40, 23.1, 24
+# the yearbook: the same 40 units above its bar as above the certifications bar; its card spans two certificate
+# columns (2 x 29.6% plus the 20px between them is 61.6% of the 846px column) at the certificates' scale, so the
+# certificates' 24.4-unit gutter sits under the bar
+YB_HEAD_GAP, YB_GAP, M_YB_HEAD_GAP = 40, CERT_GAP, 24
+YB_PCT = "61.6%"
 ROW_GAP = 4.65  # units above each desktop row, so the pinned column ends level with the portrait
 
 
@@ -286,7 +288,7 @@ def readme():
     # the yearbook: its bar opens the repo, its card opens the live site
     L += ["<p>",
           f'<a href="{Y.REPO}">' + pic("yb-header.svg", "none.svg", CERT_HEAD_PCT, "left", Y.CMD) + '</a>',
-          f'<a href="{Y.SITE}">' + pic("yearbook.svg", "none.svg", CERT_HEAD_PCT, "left", esc(Y.ALT)) + '</a>',
+          f'<a href="{Y.SITE}">' + pic("yearbook.svg", "none.svg", YB_PCT, "left", esc(Y.ALT)) + '</a>',
           f'<a href="{Y.REPO}">' + pic("none.svg", "m-yb-header.svg", "100%", "right", Y.CMD) + '</a>',
           f'<a href="{Y.SITE}">' + pic("none.svg", "m-yearbook.svg", "100%", "right", esc(Y.ALT)) + '</a>',
           "</p>", ""]
@@ -298,7 +300,7 @@ def check_fits(col=578):
     and breaks the layout without any error, so refuse to build instead. Each float carries 20px of padding."""
     pct = lambda p: float(p.rstrip("%")) / 100
     rows = {"portrait and pinned": [P_PCT, R_PCT], "links": [C_PCT] * 3, "certificates": [CERT_PCT] * 3,
-            "certifications bar": [CERT_HEAD_PCT], "yearbook bar and card": [CERT_HEAD_PCT]}
+            "certifications bar": [CERT_HEAD_PCT], "yearbook card": [YB_PCT]}
     for name, widths in rows.items():
         need = sum(pct(w) * col + 20 for w in widths)
         assert need <= col, f"{name}: {need:.0f}px of floats in a {col}px column"
