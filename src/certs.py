@@ -1,7 +1,7 @@
 """The certifications section: an ink `ls ~/certifications` bar, then each certificate as a mini framed image,
 linked to its verification page (the "Show credential" link on Boss's LinkedIn). No arrows: the whole card is the link.
 
-Desktop: the bar, then mini certificates three to a row (Anthropic's three, then Google's two), each on a plaster
+Desktop: the bar, then mini certificates three to a row (Anthropic's four, then Google's two), each on a plaster
 mat with a caption (issuer · month). Phone: the bar, then one full-width plaster row per certificate:
 the mini image on the left, its name, issuer and month on the right, so the name stays readable at phone size.
 Cards open like the pinned rows (left to right), cascade 100ms apart; reduced motion shows the end state.

@@ -4,8 +4,9 @@ then the yearbook's hero, the animated card at the top of its own README, on a p
 
 The hero (`yearbook/hero.svg`, from the yearbook repo's docs/readme/) is placed inside the card as a nested SVG, so
 its own motion plays: the words rise, the leather book rises out of the mist, the icons float. Its corners are
-rounded to the certificates' 6 units so the two sections match. Desktop: the card spans two certificate columns,
-at the certificates' scale (624 units for 300), so its caption reads at the same size as theirs.
+rounded to the certificates' 6 units so the two sections match. Desktop: the bar and the card run the README's whole
+width, like the about card, at the certificates' scale, so the bar's type and the caption read at the same size as
+theirs; the caption is on one line.
 Phone: a full-width card with the title and a wrapped caption, sized like the phone certificates.
 The card opens left to right like the certificates; reduced motion shows everything still.
 """
@@ -25,7 +26,7 @@ HW, HH = 1280, 720  # the hero's own size
 
 
 def header():
-    return C.bar(800, 44, 11, 18, CMD)
+    return C.bar(853, 44, 11, 18, CMD)  # the certifications bar's scale at the whole 846px column (800 units at 93.8%)
 
 
 def m_header():
@@ -47,20 +48,18 @@ def _hero(x, y, w, r):
 
 
 def desk():
-    W, mat = 624, 10
+    W, mat = 1014, 10  # the certificates' scale (300 units at 29.6%) at the whole 846px column
     iw = W - 2 * mat
     ih = iw * HH / HW
     cap_y = mat + ih + 25  # the certificates' caption sits 25 units under the image, in 12.5-unit type
-    fs, lh = 12.5, 18
-    lines = wrap_text(LINE, int((iw - 6) / (fs * DMW)))
-    H = round(cap_y + lh * len(lines) + 14)
+    H = round(cap_y + 14)
     t0, css = C._open(0)
     hcss, hero = _hero(mat, mat, iw, 6)
-    text = dm(mat + 3, f"{cap_y:.1f}", TITLE, size=fs, fill=INK)
-    for j, line in enumerate(lines):
-        text += dm(mat + 3, f"{cap_y + lh * (j + 1):.1f}", line, size=fs, fill=UM)
+    fs = 12.5
+    tx = mat + 3 + (len(TITLE) + 1) * fs * DMW
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + hero +
-            '<g class="fi">' + text + '</g></g>')
+            '<g class="fi">' + dm(mat + 3, f"{cap_y:.1f}", TITLE, size=fs, fill=INK) +
+            dm(f"{tx:.1f}", f"{cap_y:.1f}", "· " + LINE, size=fs, fill=UM) + '</g></g>')
     return svg_doc(W, H, body, "".join(css) + hcss, [], ALT)
 
 

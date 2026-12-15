@@ -27,11 +27,12 @@ CERT_HEAD_PCT = "93.8%"  # the bar spans a row of three (3 x 29.6% + 40px) at 12
 CERTS_PAGE = LINKEDIN + "details/certifications/"
 CERT_HEAD_GAP, CERT_GAP = 40, 24.4  # units above the bar, gutter above each card (20px at 1280)
 M_CERT_HEAD_GAP = 24
-# the yearbook: the same 40 units above its bar as above the certifications bar; its card spans two certificate
-# columns (2 x 29.6% plus the 20px between them is 61.6% of the 846px column) at the certificates' scale, so the
-# certificates' 24.4-unit gutter sits under the bar
-YB_HEAD_GAP, YB_GAP, M_YB_HEAD_GAP = 40, CERT_GAP, 24
-YB_PCT = "61.6%"
+# the yearbook runs the whole width like the about card: its bar and card are plain 100% images, one line apart
+# (a <br>), each a single <picture> that swaps to its phone version, so no hidden piece leaves a blank line.
+# Above the bar, the same 40 units as above the certifications bar (24 on a phone); between bar and card the
+# certificates' gutter, less the few px GitHub's line box already leaves under an inline image (LINE_GAP)
+LINE_GAP = 6  # px under an inline image in GitHub's 16px/1.5 paragraph, measured
+YB_HEAD_GAP, M_YB_HEAD_GAP = 40, 24
 ROW_GAP = 4.65  # units above each desktop row, so the pinned column ends level with the portrait
 
 
@@ -286,12 +287,8 @@ def readme():
             L.append(f'<a href="{c["url"]}">' + pic("none.svg", f"m-{C.slug(i, c)}.svg", "100%", "right", esc(C.label(c))) + '</a>')
         L += ["</p>", ""]
     # the yearbook: its bar opens the repo, its card opens the live site
-    L += ["<p>",
-          f'<a href="{Y.REPO}">' + pic("yb-header.svg", "none.svg", CERT_HEAD_PCT, "left", Y.CMD) + '</a>',
-          f'<a href="{Y.SITE}">' + pic("yearbook.svg", "none.svg", YB_PCT, "left", esc(Y.ALT)) + '</a>',
-          f'<a href="{Y.REPO}">' + pic("none.svg", "m-yb-header.svg", "100%", "right", Y.CMD) + '</a>',
-          f'<a href="{Y.SITE}">' + pic("none.svg", "m-yearbook.svg", "100%", "right", esc(Y.ALT)) + '</a>',
-          "</p>", ""]
+    L += ["<p>" + f'<a href="{Y.REPO}">' + pic("yb-header.svg", "m-yb-header.svg", "100%", None, Y.CMD) + '</a><br>',
+          f'<a href="{Y.SITE}">' + pic("yearbook.svg", "m-yearbook.svg", "100%", None, esc(Y.ALT)) + '</a></p>', ""]
     return "\n".join(L)
 
 
@@ -300,7 +297,7 @@ def check_fits(col=578):
     and breaks the layout without any error, so refuse to build instead. Each float carries 20px of padding."""
     pct = lambda p: float(p.rstrip("%")) / 100
     rows = {"portrait and pinned": [P_PCT, R_PCT], "links": [C_PCT] * 3, "certificates": [CERT_PCT] * 3,
-            "certifications bar": [CERT_HEAD_PCT], "yearbook card": [YB_PCT]}
+            "certifications bar": [CERT_HEAD_PCT]}
     for name, widths in rows.items():
         need = sum(pct(w) * col + 20 for w in widths)
         assert need <= col, f"{name}: {need:.0f}px of floats in a {col}px column"
@@ -336,10 +333,11 @@ def main():
         for i, c in enumerate(certs):
             files[f"{C.slug(i, c)}.svg"] = pad_top(C.desk(i, c), CERT_GAP)  # same gutter under the bar and between rows
             files[f"m-{C.slug(i, c)}.svg"] = pad_bottom(C.mobile(i, c), 10)
+    # gutters in each card's own units: 20px on desktop (a 1014-unit card at 846px), 8.6px on a phone (360 at 308px)
     files["yb-header.svg"] = pad_top(Y.header(), YB_HEAD_GAP)
-    files["yearbook.svg"] = pad_top(Y.desk(), YB_GAP)
-    files["m-yb-header.svg"] = pad_top(pad_bottom(Y.m_header(), 10), M_YB_HEAD_GAP)
-    files["m-yearbook.svg"] = pad_bottom(Y.mobile(), 10)
+    files["yearbook.svg"] = pad_top(Y.desk(), (20 - LINE_GAP) * 1014 / 846)
+    files["m-yb-header.svg"] = pad_top(Y.m_header(), M_YB_HEAD_GAP)
+    files["m-yearbook.svg"] = pad_top(Y.mobile(), max(0, (8.6 - LINE_GAP) * 360 / 308))
     total = 0
     for n, s in files.items():
         open(f"{OUT}/assets/{n}", "w").write(s)
