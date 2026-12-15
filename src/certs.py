@@ -53,7 +53,7 @@ def thumb(c, width, q=80):
 
 
 # ------------------------------------------------------------------ the ink bar, typed like `ls --pinned`
-def bar(W, H, fs, x0):
+def bar(W, H, fs, x0, cmd=CMD):
     cw = fs * DMW
     parts = [("msgn@github", RGREEN), (":", SOFT), ("~", PLASTER), ("$ ", SOFT)]
     spans, x = "", x0
@@ -61,15 +61,15 @@ def bar(W, H, fs, x0):
         spans += f'<tspan fill="{col}">{esc(s)}</tspan>'
         x += len(s) * cw
     base = H / 2 + fs * 0.36
-    css = (f"@keyframes ty{{0%{{transform:translateX(0)}}97%,100%{{transform:translateX({len(CMD) * cw:.2f}px)}}}}"
-           f".ty{{transform:translateX({len(CMD) * cw:.2f}px);animation:ty .45s steps({len(CMD)},end) .05s both}}"
+    css = (f"@keyframes ty{{0%{{transform:translateX(0)}}97%,100%{{transform:translateX({len(cmd) * cw:.2f}px)}}}}"
+           f".ty{{transform:translateX({len(cmd) * cw:.2f}px);animation:ty .45s steps({len(cmd)},end) .05s both}}"
            f"@keyframes cur{{50%{{opacity:0}}}}.cur{{animation:cur 1.05s step-end .6s infinite}}")
     body = (f'<rect width="{W}" height="{H}" rx="10" fill="{INK}"/>'
             f'<text x="{x0}" y="{base:.1f}" font-family="{FAMILY["DM"]}" font-size="{fs}" xml:space="preserve">{spans}'
-            f'<tspan fill="{PLASTER}">{esc(CMD)}</tspan></text>'
-            f'<g class="ty"><rect x="{x:.2f}" y="{H / 2 - 11:.1f}" width="{len(CMD) * cw + 3:.2f}" height="22" fill="{INK}"/>'
+            f'<tspan fill="{PLASTER}">{esc(cmd)}</tspan></text>'
+            f'<g class="ty"><rect x="{x:.2f}" y="{H / 2 - 11:.1f}" width="{len(cmd) * cw + 3:.2f}" height="22" fill="{INK}"/>'
             f'<rect class="cur" x="{x + 1:.2f}" y="{H / 2 - 7.5:.1f}" width="{1.8 if fs < 12 else 2}" height="{fs + 3:.1f}" fill="{RGREEN}" filter="url(#glow)"/></g>')
-    return svg_doc(W, H, body, css, [], CMD, GLOW)
+    return svg_doc(W, H, body, css, [], cmd, GLOW)
 
 
 def header():
