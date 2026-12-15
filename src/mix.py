@@ -41,7 +41,7 @@ def traffic(y=22, x=24, step=17, r=5.5):
 # ------------------------------------------------------------------ the portrait: look 1's card, round, in a terminal window
 def portrait():
     W, H = 440, 600
-    cx, cy, r = 220, 263, 154
+    cx, cy, r = 220, 257, 154
     FS = 15  # renders near 11px once GitHub scales the card to 38% of the README
     href, (iw, ih) = engraving(460, q=64, aq=70, keep=ENG_KEEP)
     dw = 2 * r * 0.95
@@ -65,16 +65,18 @@ def portrait():
             f'<clipPath id="card"><rect width="{W}" height="{H}" rx="18"/></clipPath>'
             f'<clipPath id="b1"><rect x="0" y="{cy - 62}" width="{W}" height="22"/></clipPath>'
             f'<clipPath id="b2"><rect x="0" y="{cy + 34}" width="{W}" height="13"/></clipPath>{rpath}')
-    # 28px rhythm: 28 under the title bar, 28 under the ring, 28 at the foot; the output sits a breath below its prompt
-    lh, ty = 24, 494
-    out_y = ty + 30
+    # the card stays 600 tall so it ends level with the pinned column; four output lines fit with an even ~22px rhythm:
+    # under the title bar, under the ring and at the foot, and the output sits a breath below its prompt
+    lh, ty = 23, 482
+    out_y = ty + 26
     neon = f' stroke="{INK}" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round"'
     term = (f'<text x="28" y="{ty}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
             + dm(28 + 2 * FS * DMW, ty, "whoami", size=FS, fill=INK) +
             dm(28, out_y, "M. Sree Ganesh", size=FS, fill=INK) +
-            dm(28, out_y + lh, "polymath, designer, tokenmaxxer", size=FS, fill=UM) +
-            dm(28, out_y + 2 * lh, "iit bhubaneswar ’26 · bengaluru", size=FS, fill=UM) +
-            cursor(28 + 31 * FS * DMW + 3, out_y + 2 * lh, FS, "cur"))
+            dm(28, out_y + lh, "polymath, designer,", size=FS, fill=UM) +
+            dm(28, out_y + 2 * lh, "tokenmaxxer, homo prompter", size=FS, fill=UM) +
+            dm(28, out_y + 3 * lh, "iit bhubaneswar ’26 · bengaluru", size=FS, fill=UM) +
+            cursor(28 + 31 * FS * DMW + 3, out_y + 3 * lh, FS, "cur"))
     body = (f'<g clip-path="url(#card)"><rect width="{W}" height="{H}" fill="{PLASTER}"/>'
             f'<rect width="{W}" height="44" fill="{P2}"/></g>' + traffic()
             + dm(W / 2, 27, "portrait.svg", size=FS, fill=UM, anchor="middle") +

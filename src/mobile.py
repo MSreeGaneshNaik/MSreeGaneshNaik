@@ -87,7 +87,7 @@ def m_portrait():
     ty = cy + rr + rfs + 34
     lh = 23
     out_y = ty + 28
-    H = out_y + 2 * lh + 26
+    H = out_y + 3 * lh + 26
     defs = (f'<radialGradient id="ov" cx="50%" cy="36%" r="64%"><stop offset=".3" stop-color="#EFE9DC"/><stop offset="1" stop-color="#DCD4C1"/></radialGradient>'
             f'<filter id="sh" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>'
             f'<filter id="rad" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .22  0 0 0 0 1  0 0 0 0 .08  0 0 0 1 0"/></filter>'
@@ -102,9 +102,10 @@ def m_portrait():
     term = (f'<text x="{tx}" y="{ty:.1f}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
             + dm(f"{tx + 2 * FS * DMW:.1f}", f"{ty:.1f}", "whoami", size=FS, fill=INK) +
             dm(tx, f"{out_y:.1f}", "M. Sree Ganesh", size=FS, fill=INK) +
-            dm(tx, f"{out_y + lh:.1f}", "polymath, designer, tokenmaxxer", size=FS, fill=UM) +
-            dm(tx, f"{out_y + 2 * lh:.1f}", "iit bhubaneswar ’26 · bengaluru", size=FS, fill=UM) +
-            cursor(tx + 31 * FS * DMW + 3, out_y + 2 * lh, FS, "cur"))
+            dm(tx, f"{out_y + lh:.1f}", "polymath, designer,", size=FS, fill=UM) +
+            dm(tx, f"{out_y + 2 * lh:.1f}", "tokenmaxxer, homo prompter", size=FS, fill=UM) +
+            dm(tx, f"{out_y + 3 * lh:.1f}", "iit bhubaneswar ’26 · bengaluru", size=FS, fill=UM) +
+            cursor(tx + 31 * FS * DMW + 3, out_y + 3 * lh, FS, "cur"))
     body = (f'<g clip-path="url(#card)"><rect width="{W}" height="{H}" fill="{PLASTER}"/>'
             f'<rect width="{W}" height="{bar}" fill="{P2}"/></g>' + traffic(y=bar / 2, x=22, step=16, r=5)
             + dm(W / 2, bar / 2 + 4.5, "portrait.svg", size=13, fill=UM, anchor="middle") +
