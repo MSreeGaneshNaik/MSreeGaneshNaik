@@ -328,15 +328,15 @@ def main():
     certs = C.load()
     if certs:
         # no partition line under the links: the about card, its links and the certifications read as one run
-        files["cert-header.svg"] = pad_top(C.header(), CERT_HEAD_GAP)
-        files["m-cert-header.svg"] = pad_top(pad_bottom(C.m_header(), 10), M_CERT_HEAD_GAP)
+        files["cert-header.svg"] = hairline(pad_top(C.header(), CERT_HEAD_GAP), -21, 0, 800, "t")  # a partition opens each section
+        files["m-cert-header.svg"] = hairline(pad_top(pad_bottom(C.m_header(), 10), M_CERT_HEAD_GAP), -17, 0, 360, "t")
         for i, c in enumerate(certs):
             files[f"{C.slug(i, c)}.svg"] = pad_top(C.desk(i, c), CERT_GAP)  # same gutter under the bar and between rows
             files[f"m-{C.slug(i, c)}.svg"] = pad_bottom(C.mobile(i, c), 10)
     # gutters in each card's own units: 20px on desktop (a 1014-unit card at 846px), 8.6px on a phone (360 at 308px)
-    files["yb-header.svg"] = pad_top(Y.header(), YB_HEAD_GAP)
+    files["yb-header.svg"] = hairline(pad_top(Y.header(), YB_HEAD_GAP), -21, 0, 853, "t")
     files["yearbook.svg"] = pad_top(Y.desk(), (20 - LINE_GAP) * 1014 / 846)
-    files["m-yb-header.svg"] = pad_top(Y.m_header(), M_YB_HEAD_GAP)
+    files["m-yb-header.svg"] = hairline(pad_top(Y.m_header(), M_YB_HEAD_GAP), -17, 0, 360, "t")
     files["m-yearbook.svg"] = pad_top(Y.mobile(), max(0, (8.6 - LINE_GAP) * 360 / 308))
     total = 0
     for n, s in files.items():
