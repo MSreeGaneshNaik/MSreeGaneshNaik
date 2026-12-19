@@ -78,6 +78,59 @@ def mouse_fx(W, H, way, s=0.6, delay=0.6, loop=12):
     return css, svg
 
 
+# an original pixel robot for the desktop portrait card, flying right with its head up: black body, a silver visor,
+# antenna, glove and boots, a gold jet pack and booster, and a light gold flame (16 x 10 squares)
+BOT = ["............S...",
+       "............K...",
+       ".....gGGg..KKKK.",
+       "FF.ggGGGGg.KSSS.",
+       ".F..KKKKKKKKSSs.",
+       "...KKKKKKKKKKKK.",
+       "SKKKKKKKKKKKKKKS",
+       "...KKKKKKKK.....",
+       "SKKK...KKK......",
+       ".......S........"]
+BOT_COL = {"K": "#14120f", "S": "#c8ccd2", "s": "#8e949c", "G": "#d9a63a", "g": "#9c6f1c", "F": "#ffd76a"}
+
+
+def robot_fx(cx, cy, rx, ry, px=2.75, loop=16, delay=1.0):
+    """The pixel robot circling the medallion, belly to the portrait, bobbing a little, its flame flickering.
+    About 44 units long: twice the MouseMood ring's width at the README's scale. The orbit is SMIL so it plays inside
+    GitHub's <img>; reduced motion hides it. Returns (css, svg)."""
+    w, h = len(BOT[0]), len(BOT)
+    # a one-square plaster outline under the robot keeps it clear of the ring's letters when it crosses them
+    solid = {(x, y) for y, row in enumerate(BOT) for x, c in enumerate(row) if c != "."}
+    halo = sorted({(x + dx, y + dy) for x, y in solid for dx in (-1, 0, 1) for dy in (-1, 0, 1)})
+    outline = "".join(f'<rect x="{x * px - .1:.2f}" y="{y * px - .1:.2f}" width="{px + .2:.2f}" height="{px + .2:.2f}"/>'
+                      for x, y in halo)
+    rects = {"body": "", "flame": ""}
+    for y, row in enumerate(BOT):
+        x = 0
+        while x < w:
+            c = row[x]
+            if c == ".":
+                x += 1
+                continue
+            n = 1
+            while x + n < w and row[x + n] == c:
+                n += 1
+            # a hair wider than the run so neighbouring squares never show a seam once the robot turns
+            rects["flame" if c == "F" else "body"] += (f'<rect x="{x * px:.2f}" y="{y * px:.2f}" width="{n * px + .15:.2f}" '
+                                                        f'height="{px + .15:.2f}" fill="{BOT_COL[c]}"/>')
+            x += n
+    sprite = (f'<g transform="translate({-w * px / 2:.2f} {-h * px / 2:.2f})">'
+              f'<g fill="{PLASTER}">{outline}</g><g class="irf">{rects["flame"]}</g>{rects["body"]}</g>')
+    path = f"M{cx + rx} {cy}A{rx} {ry} 0 1 1 {cx - rx} {cy}A{rx} {ry} 0 1 1 {cx + rx} {cy}Z"
+    css = (f"@keyframes irin{{from{{opacity:0}}to{{opacity:1}}}}.irb{{animation:irin .6s ease-out {delay:.1f}s both}}"
+           "@keyframes irbob{from{transform:translateY(-1.5px)}to{transform:translateY(1.5px)}}"
+           ".irbob{animation:irbob .9s ease-in-out infinite alternate}"
+           "@keyframes irf{50%{opacity:.4}}.irf{animation:irf .24s steps(1,end) infinite}"
+           "@media (prefers-reduced-motion:reduce){.irb{display:none}}")
+    svg = (f'<g class="irb" aria-hidden="true"><g class="irbob">{sprite}</g>'
+           f'<animateMotion dur="{loop}s" repeatCount="indefinite" rotate="auto" path="{path}"/></g>')
+    return css, svg
+
+
 def pin_icon(kind, x, y, delay):
     """The small vector loop in the empty corner of a pinned card, in the MouseMood pointer's ink, red and amber, kept
     simple: convmog's format wheel steps round a file, BloomType's flower grows and blooms, Chandrayaan's dot orbits the
@@ -171,6 +224,9 @@ def portrait():
             dm(28, out_y + 2 * lh, "tokenmaxxer, homo prompter", size=FS, fill=UM) +
             dm(28, out_y + 3 * lh, "iit bhubaneswar ’26 · bengaluru", size=FS, fill=UM) +
             cursor(28 + 31 * FS * DMW + 3, out_y + 3 * lh, FS, "cur"))
+    # desktop only: the pixel robot circles just outside the ring of text, between the title bar and the prompt
+    bcss, bot = robot_fx(cx, cy, 206, 199)
+    css += bcss
     body = (f'<g clip-path="url(#card)"><rect width="{W}" height="{H}" fill="{PLASTER}"/>'
             f'<rect width="{W}" height="44" fill="{P2}"/></g>' + traffic()
             + dm(W / 2, 27, "portrait.svg", size=FS, fill=UM, anchor="middle") +
@@ -180,7 +236,7 @@ def portrait():
             f'<g clip-path="url(#cc)"><use href="#eimg"/>'
             f'<g clip-path="url(#b1)"><use class="g1" href="#eimg" filter="url(#rad)"/></g>'
             f'<g clip-path="url(#b2)"><use class="g2" href="#eimg"/></g></g>'
-            + rbody + cbody + term)
+            + rbody + cbody + term + bot)
     return svg_doc(W, H, body, css, [], "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
 
 
