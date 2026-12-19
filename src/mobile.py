@@ -9,7 +9,7 @@ import os, re
 import mix
 import certs as C
 import yearbook as Y
-from mix import (PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
+from mix import (mouse_fx, PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
                  portrait, header, row, about, link_chip)
 from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, ring, chip, arrow_ne, wrap_text)
 from boot import glitch_css, cursor
@@ -195,7 +195,11 @@ def m_row(i, p):
     css.append(f"@keyframes dg{{from{{opacity:0}}to{{opacity:1}}}}.dg{{animation:dg .03s linear {t0 + 0.19:.2f}s both}}")
     css.append(f"@keyframes fi{{from{{opacity:0}}to{{opacity:1}}}}.fi{{animation:fi .2s ease-out {t0 + 0.15:.2f}s both}}")
     meta = f'{p["lang"]} · pinned'
-    body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
+    fx = ""
+    if p.get("mouse"):
+        fcss, fx = mouse_fx(W, H, p["mouse"]["phone"], delay=t0 + 0.5)
+        css.append(fcss)
+    body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + fx
             + names +
             f'<g class="fi">' + dm(nx, 61, meta, size=12.5, fill=UM) + '</g>'
             + f'<g class="dg">{desc}</g></g>')

@@ -18,13 +18,64 @@ PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026; MouseMoo
     dict(key="chandrayaan", name="chandrayaan-anatomy", lang="three.js", color=RGREEN,
          desc="Chandrayaan 1, 2 and 3 and their rockets in 3D: take them apart, fire the engines, land Vikram."),
     dict(key="mousemood", name="MouseMood", lang="TypeScript", color=RGREEN,
-         desc="An 8 KB model reads the mouse and says, live, when someone looks frustrated, confused, lost or stuck."),
+         desc="An 8 KB model reads the mouse and says, live, when someone looks frustrated, confused, lost or stuck.",
+         # a small copy of MouseMood's own pointer wanders the card's empty space: start, glide, rage-press spot,
+         # circling centre with its radii, exit (card units, desktop then phone)
+         mouse=dict(desk=((430, 72), (300, 42), (330, 27), (380, 30), 9, 14, (452, 64)),
+                    phone=((322, 64), (228, 42), (250, 27), (300, 30), 9, 14, (332, 52)))),
 ]
 
 GLITCH_EVERY = 6  # seconds between the portrait's glitches (was 9)
 ENG_KEEP = 0.82  # the round frame shows the top 80.4% of the engraving; the rest is clipped away, so it isn't shipped
 GLOW = ('<filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/>'
         '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>')
+
+
+MM_INK, MM_RED, MM_AMBER = "#26251e", "#c2361f", "#b7791f"  # MouseMood's own neutral, frustrated and confused
+
+
+def mouse_fx(W, H, way, s=0.6, delay=0.6, loop=12):
+    """MouseMood's pointer from its README banner, small, for a card's background: it glides, rage-presses a spot
+    (the ring tightens red and throws sparks), circles a spot without pressing (a wide dashed amber ring), then
+    drifts back; crosshair hairlines and ruler ticks follow it. Returns (css, svg). Reduced motion leaves it parked
+    at the start, calm."""
+    A, B, P, C, rc, rx, E = way
+    j = lambda q, dx, dy: (q[0] + dx, q[1] + dy)
+    keys = [(0, A), (18, B), (26, P), (30, j(P, 1.5, .8)), (32, j(P, -1.5, -.8)), (34, j(P, .8, 0)),
+            (48, j(C, 0, rc)), (52, j(C, rx, 0)), (56, j(C, 0, -rc)), (60, j(C, -rx, 0)), (64, j(C, 0, rc + 1)),
+            (78, E), (100, A)]
+    ease, timing = "cubic-bezier(.45,0,.2,1)", f"{loop}s {delay:.2f}s infinite"
+    kf = lambda name, f: f"@keyframes {name}{{" + "".join(f"{k}%{{transform:{f(q)}}}" for k, q in keys) + "}"
+    css = (kf("mmp", lambda q: f"translate({q[0]}px,{q[1]}px)") + kf("mmy", lambda q: f"translateY({q[1]}px)") +
+           kf("mmx", lambda q: f"translateX({q[0]}px)") +
+           f".mmp{{transform:translate({A[0]}px,{A[1]}px);animation:mmp {timing} {ease}}}"
+           f".mmy{{transform:translateY({A[1]}px);animation:mmy {timing} {ease}}}"
+           f".mmx{{transform:translateX({A[0]}px);animation:mmx {timing} {ease}}}"
+           f"@keyframes mmr{{0%,25%{{stroke:{MM_INK};transform:scale(1)}}28%,42%{{stroke:{MM_RED};transform:scale(.77)}}"
+           f"50%,68%{{stroke:{MM_AMBER};transform:scale(1.38)}}74%,100%{{stroke:{MM_INK};transform:scale(1)}}}}"
+           f".mmr{{animation:mmr {loop}s linear {delay:.2f}s infinite}}"
+           "@keyframes mm1{0%,26%{opacity:0}28%,44%{opacity:1}46%,100%{opacity:0}}"
+           "@keyframes mm2{0%,48%{opacity:0}50%,70%{opacity:1}72%,100%{opacity:0}}"
+           f".mms{{opacity:0;animation:mm1 {loop}s linear {delay:.2f}s infinite}}"
+           f".mmc{{opacity:0;animation:mm2 {loop}s linear {delay:.2f}s infinite}}"
+           "@keyframes mmk{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.8)}}"
+           ".mmk{animation:mmk .42s linear infinite}"
+           f"@keyframes mmd{{to{{stroke-dashoffset:{-18 * s:.1f}}}}}.mmd{{animation:mmd 1s linear infinite}}")
+    t = lambda v: f"{v * s:.2f}"
+    ticks = "".join(f"M{t(a)} {t(-h)}v{t(2 * h)}" for a, h in ((-40, 3), (-30, 5), (-20, 3), (20, 3), (30, 5), (40, 3))) + \
+            "".join(f"M{t(-h)} {t(a)}h{t(2 * h)}" for a, h in ((-30, 3), (-20, 5), (20, 3), (30, 5)))
+    arrow = "M0 0l12 9-5.2 1.1L10 17l-2.6 1.2-3.2-6.9L0 15z"
+    svg = (f'<g aria-hidden="true">'
+           f'<g class="mmy"><line x1="0" y1="0" x2="{W}" y2="0" stroke="{MM_INK}" stroke-opacity=".13"/></g>'
+           f'<g class="mmx"><line x1="0" y1="0" x2="0" y2="{H}" stroke="{MM_INK}" stroke-opacity=".13"/></g>'
+           f'<g class="mmp"><path d="{ticks}" stroke="{MM_INK}" stroke-opacity=".35" stroke-width="{t(1)}"/>'
+           f'<circle class="mmr" r="{t(13)}" fill="none" stroke="{MM_INK}" stroke-width="{t(2)}"/>'
+           f'<g class="mms"><g class="mmk" stroke="{MM_RED}" stroke-width="{t(2)}" stroke-linecap="round">'
+           f'<path d="M{t(14)} 0h{t(6)}M{t(-14)} 0h{t(-6)}M0 {t(14)}v{t(6)}M0 {t(-14)}v{t(-6)}M{t(10)} {t(10)}l{t(4)} {t(4)}M{t(-10)} {t(-10)}l{t(-4)} {t(-4)}"/></g></g>'
+           f'<g class="mmc"><circle class="mmd" r="{t(23)}" fill="none" stroke="{MM_AMBER}" stroke-width="{t(1.6)}" stroke-dasharray="{t(4)} {t(5)}"/></g>'
+           f'<path d="{arrow}" transform="scale({s})" fill="{MM_INK}" stroke="{PLASTER}" stroke-width="1.2"/>'
+           '</g></g>')
+    return css, svg
 
 
 def dm(x, y, s, size=11, fill=INK, anchor="start"):
@@ -165,7 +216,11 @@ def row(i, p):
     css.append(f"@keyframes dg{{from{{opacity:0}}to{{opacity:1}}}}.dg{{animation:dg .03s linear {t0 + 0.19:.2f}s both}}")
     css.append(f"@keyframes fi{{from{{opacity:0}}to{{opacity:1}}}}.fi{{animation:fi .2s ease-out {t0 + 0.15:.2f}s both}}")
     lang_x = nx + len(name) * 22 * DMW + 12
-    body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
+    fx = ""
+    if p.get("mouse"):
+        fcss, fx = mouse_fx(W, H, p["mouse"]["desk"], delay=t0 + 0.5)
+        css.append(fcss)
+    body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + fx
             + names +
             f'<g class="fi">' + dm(f"{lang_x:.1f}", 36, p["lang"], fill=UM) + dm(W - 18, 32, "pinned", fill=UM, anchor="end") + '</g>'
             + f'<g class="dg">{desc}</g></g>')
