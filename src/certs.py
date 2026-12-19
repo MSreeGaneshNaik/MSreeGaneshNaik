@@ -1,7 +1,7 @@
 """The certifications section: an ink `ls ~/certifications` bar, then each certificate as a mini framed image,
 linked to its verification page (the "Show credential" link on Boss's LinkedIn). No arrows: the whole card is the link.
 
-Desktop: the bar, then mini certificates three to a row (Anthropic's four, then Google's two), each on a plaster
+Desktop: the bar, then mini certificates three to a row (Anthropic's four, Google's two, then IBM's), each on a plaster
 mat with a caption (issuer · month). Phone: the bar, then one full-width plaster row per certificate:
 the mini image on the left, its name, issuer and month on the right, so the name stays readable at phone size.
 Cards open like the pinned rows (left to right), cascade 100ms apart; reduced motion shows the end state.
@@ -152,7 +152,11 @@ def mobile(i, c):
         t += dur + 0.02
     icss, img = _image(thumb(c, 400), pad, pad, tw, th, i, t0 + .15)
     css.append(icss)
+    # the caption on one line, or, when it is too long for the column (a long issuer), issuer above month
+    cap = caption(c)
+    caps = [cap] if len(cap) <= int((W - x - 16) / (12 * DMW)) else cap.split(" · ")
+    assert len(caps) == 1 or len(lines) <= 2, c["name"]
+    capt = "".join(dm(x, H - pad - 6 - 16 * (len(caps) - 1 - k), t_, size=12, fill=UM) for k, t_ in enumerate(caps))
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
-            + img + title +
-            '<g class="fi">' + dm(x, H - pad - 6, caption(c), size=12, fill=UM) + '</g></g>')
+            + img + title + '<g class="fi">' + capt + '</g></g>')
     return svg_doc(W, H, body, "".join(css), [], label(c))

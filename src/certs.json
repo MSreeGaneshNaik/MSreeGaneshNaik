@@ -10,5 +10,7 @@
  {"issuer": "Google", "name": "Build Real World AI Applications with Gemini and Imagen", "date": "Jul 2025", "id": "16931340",
   "url": "https://www.skills.google/public_profiles/c2d9f27b-e9ee-45ae-86f8-493732c3d9c4/badges/16931340", "img": "certs_img/gemini-imagen.jpg"},
  {"issuer": "Google", "name": "Prompt Design in Vertex AI", "date": "Jun 2025", "id": "16552867",
-  "url": "https://www.skills.google/public_profiles/c2d9f27b-e9ee-45ae-86f8-493732c3d9c4/badges/16552867", "img": "certs_img/vertex-prompt-design.jpg"}
+  "url": "https://www.skills.google/public_profiles/c2d9f27b-e9ee-45ae-86f8-493732c3d9c4/badges/16552867", "img": "certs_img/vertex-prompt-design.jpg"},
+ {"issuer": "IBM SkillsBuild", "name": "AI Literacy", "date": "Dec 2026", "id": "8ecf56bf-7e1e-4f5a-83cc-b4e96189d2cb",
+  "url": "https://www.credly.com/badges/8ecf56bf-7e1e-4f5a-83cc-b4e96189d2cb/public_url", "img": "certs_img/ai-literacy.jpg"}
 ]
