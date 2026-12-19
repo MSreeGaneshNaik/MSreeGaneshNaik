@@ -11,11 +11,11 @@ RRED, RGREEN = "#FF2D2D", "#39FF14"  # radium red, radium green
 LINKEDIN = "https://www.linkedin.com/in/m-sree-ganesh/"  # from the portfolio's Send word section
 
 PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026; MouseMood replaced voice-to-mind 19 Dec), descriptions from each repo's About and README
-    dict(key="convmog", name="convmog", lang="Swift", color=RRED,
+    dict(icon="wheel", icon_at=((432, 62), (305, 42)), key="convmog", name="convmog", lang="Swift", color=RRED,
          desc="Shift-drag any file on your Mac and a glass wheel of formats appears. Drop to convert, locally."),
-    dict(key="bloomtype", name="BloomType", lang="HTML", color=RRED,
+    dict(icon="bloom", icon_at=((432, 62), (305, 42)), key="bloomtype", name="BloomType", lang="HTML", color=RRED,
          desc="Type a word. A garden grows around it, then export it as a looping video, PNGs or an embed."),
-    dict(key="chandrayaan", name="chandrayaan-anatomy", lang="three.js", color=RGREEN,
+    dict(icon="moon", icon_at=((432, 62), (316, 42)), key="chandrayaan", name="chandrayaan-anatomy", lang="three.js", color=RGREEN,
          desc="Chandrayaan 1, 2 and 3 and their rockets in 3D: take them apart, fire the engines, land Vikram."),
     dict(key="mousemood", name="MouseMood", lang="TypeScript", color=RGREEN,
          desc="An 8 KB model reads the mouse and says, live, when someone looks frustrated, confused, lost or stuck.",
@@ -75,6 +75,49 @@ def mouse_fx(W, H, way, s=0.6, delay=0.6, loop=12):
            f'<g class="mmc"><circle class="mmd" r="{t(23)}" fill="none" stroke="{MM_AMBER}" stroke-width="{t(1.6)}" stroke-dasharray="{t(4)} {t(5)}"/></g>'
            f'<path d="{arrow}" transform="scale({s})" fill="{MM_INK}" stroke="{PLASTER}" stroke-width="1.2"/>'
            '</g></g>')
+    return css, svg
+
+
+def pin_icon(kind, x, y, delay):
+    """The small vector loop in the empty corner of a pinned card, in the MouseMood pointer's ink, red and amber, kept
+    simple: convmog's format wheel steps round a file, BloomType's flower grows and blooms, Chandrayaan's dot orbits the
+    moon. Returns (css, svg); reduced motion leaves each still and whole."""
+    ink, red, amber = MM_INK, MM_RED, MM_AMBER
+    g = f'<g aria-hidden="true" transform="translate({x} {y})">'
+    if kind == "wheel":
+        css = (f".cwh{{transform-box:fill-box;transform-origin:center;animation:cwh 8s steps(8,end) {delay:.2f}s infinite}}"
+               "@keyframes cwh{to{transform:rotate(360deg)}}")
+        svg = (g + '<g class="cwh"><circle r="19" fill="none"/>'  # the empty circle centres the turn on the file
+               f'<path d="M0 14v5M-19 0h5M14 0h5M-13.4 -13.4l3.5 3.5M9.9 9.9l3.5 3.5M13.4 -13.4l-3.5 3.5M-9.9 9.9l-3.5 3.5" '
+               f'stroke="{ink}" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round"/>'
+               f'<circle cy="-16.5" r="2" fill="{red}"/></g>'
+               f'<path d="M-4.5 -6h6l3 3v9h-9zM1.5 -6v3h3" fill="{PLASTER}" stroke="{ink}" stroke-opacity=".7" '
+               'stroke-width="1.1" stroke-linejoin="round"/></g>')
+    elif kind == "bloom":
+        css = ("@keyframes bst{0%{stroke-dashoffset:1;opacity:1}22%,86%{stroke-dashoffset:0;opacity:1}96%,100%{stroke-dashoffset:0;opacity:0}}"
+               "@keyframes blf{0%,18%{transform:scale(0);opacity:1}30%,86%{transform:scale(1);opacity:1}96%,100%{transform:scale(1);opacity:0}}"
+               "@keyframes bfl{0%,26%{transform:scale(0) rotate(-60deg);opacity:1}42%,86%{transform:none;opacity:1}96%,100%{transform:none;opacity:0}}"
+               f".bst{{animation:bst 7s ease-in-out {delay:.2f}s infinite both}}"
+               f".blf{{transform-box:fill-box;transform-origin:100% 100%;animation:blf 7s cubic-bezier(.2,.8,.2,1) {delay:.2f}s infinite both}}"
+               f".bfl{{transform-box:fill-box;transform-origin:center;animation:bfl 7s cubic-bezier(.2,.8,.2,1) {delay:.2f}s infinite both}}")
+        petals = "".join(f'<circle cx="{cx}" cy="{cy}" r="3.2"/>' for cx, cy in
+                         ((0, -4), (3.8, -1.24), (2.35, 3.24), (-2.35, 3.24), (-3.8, -1.24))).replace(' cx="0"', '')
+        svg = (g + f'<path d="M-14 18h28" stroke="{ink}" stroke-opacity=".3" stroke-width="1"/>'
+               f'<path class="bst" d="M0 18C0 10 -1 4 0 -4" fill="none" stroke="{ink}" stroke-opacity=".55" stroke-width="1.2" '
+               'stroke-linecap="round" pathLength="1" stroke-dasharray="1"/>'
+               f'<path class="blf" d="M0 9c-5 -1 -8 -4 -8 -7 4 0 7 2 8 7z" fill="{ink}" fill-opacity=".35"/>'
+               f'<g transform="translate(0 -9)"><g class="bfl"><g fill="none" stroke="{ink}" stroke-opacity=".55" stroke-width="1">'
+               f'{petals}</g><circle r="1.8" fill="{amber}"/></g></g></g>')
+    else:  # moon: the two halves of an orbit a quarter turn apart make the dot go round
+        css = ("@keyframes cox{from{transform:translateX(-24px)}to{transform:translateX(24px)}}"
+               "@keyframes coy{from{transform:translateY(-10px)}to{transform:translateY(10px)}}"
+               f".cox{{animation:cox 2.5s ease-in-out {delay:.2f}s infinite alternate both}}"
+               f".coy{{animation:coy 2.5s ease-in-out {delay - 1.25:.2f}s infinite alternate both}}")
+        svg = (g + f'<g transform="rotate(-14)"><ellipse rx="24" ry="10" fill="none" stroke="{ink}" stroke-opacity=".3" '
+               f'stroke-width="1" stroke-dasharray="2 3"/><g class="cox"><g class="coy"><circle r="2" fill="{red}"/></g></g></g>'
+               f'<circle r="8" fill="{PLASTER}" stroke="{ink}" stroke-opacity=".6" stroke-width="1.1"/>'
+               f'<circle cx="-2.5" cy="-2" r="1.6" fill="{ink}" fill-opacity=".22"/>'
+               f'<circle cx="3" cy="2.5" r="1.1" fill="{ink}" fill-opacity=".22"/></g>')
     return css, svg
 
 
@@ -219,6 +262,9 @@ def row(i, p):
     fx = ""
     if p.get("mouse"):
         fcss, fx = mouse_fx(W, H, p["mouse"]["desk"], delay=t0 + 0.5)
+        css.append(fcss)
+    elif p.get("icon"):
+        fcss, fx = pin_icon(p["icon"], *p["icon_at"][0], delay=t0 + 0.88)
         css.append(fcss)
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + fx
             + names +

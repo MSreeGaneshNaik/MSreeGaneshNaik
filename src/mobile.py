@@ -9,7 +9,7 @@ import os, re
 import mix
 import certs as C
 import yearbook as Y
-from mix import (mouse_fx, PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
+from mix import (mouse_fx, pin_icon, PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
                  portrait, header, row, about, link_chip)
 from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, ring, chip, arrow_ne, wrap_text)
 from boot import glitch_css, cursor
@@ -198,6 +198,9 @@ def m_row(i, p):
     fx = ""
     if p.get("mouse"):
         fcss, fx = mouse_fx(W, H, p["mouse"]["phone"], delay=t0 + 0.5)
+        css.append(fcss)
+    elif p.get("icon"):
+        fcss, fx = pin_icon(p["icon"], *p["icon_at"][1], delay=t0 + 0.88)
         css.append(fcss)
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + fx
             + names +
