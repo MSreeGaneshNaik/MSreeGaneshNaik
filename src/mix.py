@@ -10,15 +10,15 @@ SOFT = "#A9A294"                    # secondary text on ink (6.9:1)
 RRED, RGREEN = "#FF2D2D", "#39FF14"  # radium red, radium green
 LINKEDIN = "https://www.linkedin.com/in/m-sree-ganesh/"  # from the portfolio's Send word section
 
-PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026), descriptions from each repo's About and README
+PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026; MouseMood replaced voice-to-mind 19 Dec), descriptions from each repo's About and README
     dict(key="convmog", name="convmog", lang="Swift", color=RRED,
          desc="Shift-drag any file on your Mac and a glass wheel of formats appears. Drop to convert, locally."),
     dict(key="bloomtype", name="BloomType", lang="HTML", color=RRED,
          desc="Type a word. A garden grows around it, then export it as a looping video, PNGs or an embed."),
     dict(key="chandrayaan", name="chandrayaan-anatomy", lang="three.js", color=RGREEN,
          desc="Chandrayaan 1, 2 and 3 and their rockets in 3D: take them apart, fire the engines, land Vikram."),
-    dict(key="voicetomind", name="voice-to-mind", repo="voice-to-mind-end-to-end-speech-analysis", lang="Python", color=RGREEN,
-         desc="Speak. Whisper transcribes, T5 fixes the grammar, DistilBERT reads your mental state, and it talks back."),
+    dict(key="mousemood", name="MouseMood", lang="TypeScript", color=RGREEN,
+         desc="An 8 KB model reads the mouse and says, live, when someone looks frustrated, confused, lost or stuck."),
 ]
 
 GLITCH_EVERY = 6  # seconds between the portrait's glitches (was 9)
