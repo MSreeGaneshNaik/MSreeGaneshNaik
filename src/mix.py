@@ -78,94 +78,6 @@ def mouse_fx(W, H, way, s=0.6, delay=0.6, loop=12):
     return css, svg
 
 
-# an original robot for the desktop about card, drawn in vector so it stays smooth and sharp at any size: black
-# armour, a silver wraparound visor, a gold twin-booster jet pack with flames. Local units, about 170 long, flying right.
-RB_DEFS = (
-    '<linearGradient id="rbB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a443c"/>'
-    '<stop offset=".45" stop-color="#191714"/><stop offset="1" stop-color="#0b0a09"/></linearGradient>'
-    '<linearGradient id="rbV" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/>'
-    '<stop offset=".35" stop-color="#d9dde2"/><stop offset="1" stop-color="#868d97"/></linearGradient>'
-    '<linearGradient id="rbG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a1"/>'
-    '<stop offset=".45" stop-color="#e0aa3c"/><stop offset="1" stop-color="#8a5f12"/></linearGradient>'
-    '<linearGradient id="rbF" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fffbe8"/>'
-    '<stop offset=".3" stop-color="#ffd56e"/><stop offset=".7" stop-color="#f39a28" stop-opacity=".85"/>'
-    '<stop offset="1" stop-color="#f39a28" stop-opacity="0"/></linearGradient>')
-RB_DK, RB_HL = "#15130f", "#4d463d"
-def _rb_booster(y):
-    return (f'<rect x="-48" y="{y - 6}" width="30" height="12" rx="5" fill="url(#rbG)"/>'
-            f'<rect x="-40" y="{y - 6}" width="2.2" height="12" fill="#8a5f12" opacity=".8"/>'
-            f'<rect x="-31" y="{y - 6}" width="2.2" height="12" fill="#8a5f12" opacity=".8"/>'
-            f'<rect x="-53" y="{y - 5}" width="7" height="10" rx="2" fill="#6b4a0f"/>')
-def _rb_flame(y):
-    return (f'<path d="M-52 {y - 4.5}C-64 {y - 8} -86 {y - 3.5} -100 {y}C-86 {y + 3.5} -64 {y + 8} -52 {y + 4.5}Z" fill="url(#rbF)"/>'
-            f'<path d="M-52 {y - 2}C-60 {y - 3} -70 {y - 1} -76 {y}C-70 {y + 1} -60 {y + 3} -52 {y + 2}Z" fill="#fffdf2" opacity=".9"/>')
-RB_ROBOT = (
-    # back leg and boot, back arm
-    f'<path d="M-14 10Q-40 15 -58 23" fill="none" stroke="#0e0d0b" stroke-width="11" stroke-linecap="round"/>'
-    f'<ellipse cx="-63" cy="25" rx="9" ry="6" transform="rotate(18 -63 25)" fill="#0e0d0b"/>'
-    f'<path d="M14 9Q26 17 37 19" fill="none" stroke="#0e0d0b" stroke-width="9" stroke-linecap="round"/>'
-    # flames, boosters and the jet pack
-    f'<g class="rbfl">{_rb_flame(-23)}{_rb_flame(-9)}</g>'
-    + _rb_booster(-23) + _rb_booster(-9) +
-    f'<rect x="-30" y="-35" width="40" height="31" rx="8" fill="url(#rbG)"/>'
-    f'<path d="M-25 -31H5" stroke="#fff3c7" stroke-width="2" stroke-linecap="round" opacity=".75"/>'
-    f'<path d="M-24 -18H4" stroke="#a87a22" stroke-width="1.2" opacity=".8"/>'
-    # front leg and boot
-    f'<path d="M-12 4Q-38 4 -62 8" fill="none" stroke="{RB_DK}" stroke-width="12" stroke-linecap="round"/>'
-    f'<path d="M-16 0Q-38 0 -58 3" fill="none" stroke="{RB_HL}" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>'
-    f'<ellipse cx="-68" cy="8" rx="10.5" ry="6.5" transform="rotate(-6 -68 8)" fill="{RB_DK}"/>'
-    f'<path d="M-76 4.5Q-70 2.5 -62 3.5" stroke="{RB_HL}" stroke-width="1.4" fill="none" stroke-linecap="round"/>'
-    # torso
-    f'<path d="M-26 -6C-26 -16 8 -18 28 -12C40 -8 40 14 26 18C6 22 -26 20 -26 6Z" fill="url(#rbB)"/>'
-    f'<path d="M-20 -10C0 -14 18 -13 30 -9" stroke="{RB_HL}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".8"/>'
-    f'<path d="M-24 8C-2 12 16 12 32 8" stroke="#2c2823" stroke-width="1.2" fill="none"/>'
-    # front arm and fist
-    f'<path d="M20 -3Q44 5 63 1" fill="none" stroke="{RB_DK}" stroke-width="10" stroke-linecap="round"/>'
-    f'<path d="M24 -6Q44 1 60 -2" fill="none" stroke="{RB_HL}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>'
-    f'<circle cx="68" cy="1" r="6.8" fill="url(#rbB)"/>'
-    # head, antenna fin, visor
-    f'<path d="M30 -34L23 -43L27.5 -43.5L35.5 -35Z" fill="{RB_DK}"/><circle cx="23.5" cy="-43" r="1.7" fill="#d9dde2"/>'
-    f'<ellipse cx="40" cy="-22" rx="17" ry="15" fill="url(#rbB)"/>'
-    f'<path d="M27 -31C33 -37 45 -38 51 -33" stroke="#6a6257" stroke-width="1.5" fill="none" stroke-linecap="round"/>'
-    f'<path d="M43 -32C54 -32 59.5 -25 59.5 -18.5C59.5 -13 54.5 -9.5 47 -10.5C49.5 -17 48.5 -25 43 -32Z" fill="url(#rbV)" stroke="#2a2622" stroke-width=".8"/>'
-    f'<path d="M48 -28.5C53 -27.5 55.5 -24.5 56.5 -21" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".9"/>')
-
-
-ABOUT_ROBOT = False  # off while its design is settled
-
-
-def robot_fx(scale=.42, loop=16, delay=.8):
-    """The robot's flight through the about card's open sky, on a 16s loop: it hovers on the right, kicks its
-    boosters and dashes up and left along the top, throws a full loop, turns round, barrel-rolls back to the right,
-    swoops low, pulls up and settles into a hover again. Flames stretch on every dash and flicker throughout.
-    Plain CSS keyframes (they play inside GitHub's <img>); reduced motion leaves it hovering still. Returns
-    (css, defs, svg)."""
-    # (percent, x, y, angle, facing, roll): facing -1 is left; roll -1 is upside down mid barrel roll;
-    # a left-facing robot points its nose up with a positive angle, a right-facing one with a negative angle
-    keys = [(0, 790, 112, 0, -1, 1), (7, 790, 100, -4, -1, 1), (13, 700, 62, 14, -1, 1), (22, 420, 34, 0, -1, 1),
-            (28, 300, 24, 0, -1, 1), (31, 264, 60, -90, -1, 1), (34, 300, 96, -180, -1, 1), (37, 336, 60, -270, -1, 1),
-            (40, 300, 24, -360, -1, 1), (44, 236, 30, -360, -1, 1), (48, 230, 34, -360, 1, 1), (55, 470, 30, -360, 1, -1),
-            (60, 600, 34, -360, 1, 1), (66, 790, 140, -340, 1, 1), (72, 840, 118, -385, 1, 1), (78, 800, 100, -360, 1, 1),
-            (83, 800, 104, -360, -1, 1), (100, 790, 112, -360, -1, 1)]
-    linear = {28, 31, 34, 37}  # the loop itself runs at an even speed
-    tf = lambda x, y, a, f, r: f"translate({x}px,{y}px) rotate({a}deg) scale({f * scale},{r * scale})"
-    fly = "".join(f"{k}%{{transform:{tf(x, y, a, f, r)}" + (";animation-timing-function:linear" if k in linear else "") + "}"
-                  for k, x, y, a, f, r in keys)
-    css = (f"@keyframes rbfly{{{fly}}}"
-           f".rbfly{{transform:{tf(*keys[0][1:])};animation:rbfly {loop}s cubic-bezier(.45,0,.55,1) {delay:.1f}s infinite both}}"
-           "@keyframes rbbob{from{transform:translateY(-4px)}to{transform:translateY(4px)}}"
-           ".rbbob{animation:rbbob .9s ease-in-out infinite alternate}"
-           # flames stretch on the dashes (13-28%, 48-66%) and flicker all the time
-           "@keyframes rbboost{0%,10%{transform:scaleX(1)}14%,27%{transform:scaleX(1.7)}31%,45%{transform:scaleX(1.1)}"
-           "50%,65%{transform:scaleX(1.7)}70%,100%{transform:scaleX(1)}}"
-           f".rbboost{{transform-origin:-52px -16px;animation:rbboost {loop}s ease-in-out {delay:.1f}s infinite both}}"
-           "@keyframes rbfl{50%{opacity:.55}}.rbfl{animation:rbfl .16s steps(1,end) infinite}")
-    svg = (f'<g aria-hidden="true"><g class="rbfly"><g class="rbbob">'
-           + RB_ROBOT.replace('<g class="rbfl">', '<g class="rbboost"><g class="rbfl">').replace('</g>' + _rb_booster(-23), '</g></g>' + _rb_booster(-23), 1)
-           + '</g></g></g>')
-    return css, RB_DEFS, svg
-
-
 def pin_icon(kind, x, y, delay):
     """The small vector loop in the empty corner of a pinned card, in the MouseMood pointer's ink, red and amber, kept
     simple: convmog's format wheel steps round a file, BloomType's flower grows and blooms, Chandrayaan's dot orbits the
@@ -388,10 +300,8 @@ def about():
         body += dm(28, y, l, size=FS, fill=INK)
         y += lh
     H = y - lh + 34
-    # desktop only: the robot flies through the open sky right of the heading and the two quote lines
-    bcss, bdefs, bot = robot_fx() if ABOUT_ROBOT else ("", "", "")
-    body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body + bot
-    return svg_doc(W, H, body, bcss, [], "A polymath. " + QUOTE + " " + BIO, bdefs)
+    body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body
+    return svg_doc(W, H, body, "", [], "A polymath. " + QUOTE + " " + BIO)
 
 
 def link_chip(label):
