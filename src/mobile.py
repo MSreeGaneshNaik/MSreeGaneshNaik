@@ -272,8 +272,7 @@ def readme():
         L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic("none.svg", f"m-{i + 1}-{p['key']}.svg", "100%", "right",
                                                                   f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
     L += ["</p>", "",
-          f'<p><a href="{SITE}">' + pic("about.svg", "m-about.svg", "100%", None, f"A polymath. {esc(QUOTE)} {esc(BIO)}") + '</a></p>', "",
-          "<p>"]
+          f'<p><a href="{SITE}">' + pic("about.svg", "m-about.svg", "100%", None, f"A polymath. {esc(QUOTE)} {esc(BIO)}") + '</a>']
     chips = [("Portfolio", SITE, "link-portfolio.svg", "m-link-portfolio.svg"),
              ("LinkedIn", LINKEDIN, "link-linkedin.svg", "m-link-linkedin.svg"),
              ("All repositories", f"{GH}?tab=repositories", "link-repos.svg", "m-link-repos.svg")]
@@ -316,9 +315,9 @@ def main():
     files = {"portrait.svg": portrait(), "header.svg": header()}
     for i, p in enumerate(PINS):
         files[f"{i + 1}-{p['key']}.svg"] = pad_top(row(i, p), ROW_GAP)
-    # desktop: no partition line around the about card, only the gap under the pinned column; the links sit
-    # GitHub's paragraph gap below the card
-    files["about.svg"] = pad_top(about(), 16)
+    # desktop: no partition line around the about card, and a gap under the pinned column close to the 4.65-unit
+    # gutter between its rows; the links share the card's paragraph, so they sit one line gap below it
+    files["about.svg"] = pad_top(about(), 4)
     files["link-portfolio.svg"] = link_chip("Portfolio")
     files["link-linkedin.svg"] = link_chip("LinkedIn")
     files["link-repos.svg"] = link_chip("All repositories")
@@ -331,6 +330,8 @@ def main():
     files["m-about.svg"] = pad_top(m_about(), 8)
     for lab, n in [("Portfolio", "portfolio"), ("LinkedIn", "linkedin"), ("All repositories", "repos")]:
         files[f"m-link-{n}.svg"] = pad_bottom(m_chip(lab), 8)
+    # the links share the about card's paragraph; this keeps the phone's old paragraph gap (16px) above the first one
+    files["m-link-portfolio.svg"] = pad_top(files["m-link-portfolio.svg"], 17)
     certs = C.load()
     if certs:
         # no partition line under the links: the about card, its links and the certifications read as one run

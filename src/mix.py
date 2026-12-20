@@ -286,7 +286,7 @@ def about():
     qlines = ["A jack of all trades is a master of none,", "but oftentimes better than a master of one."]  # break at the comma, no widow
     blines = wrap_text(BIO, per)
     neon = f' stroke="{INK}" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round"'
-    y_cmd, y_h = 46, 92
+    y_cmd, y_h = 40, 86  # 6 units less air above the prompt and under the last line than before
     y = y_h + 40
     body = (f'<text x="28" y="{y_cmd}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
             + dm(28 + 2 * FS * DMW, y_cmd, "cat about.md", size=FS, fill=UM) +
@@ -299,7 +299,7 @@ def about():
     for l in blines:
         body += dm(28, y, l, size=FS, fill=INK)
         y += lh
-    H = y - lh + 34
+    H = y - lh + 28
     body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body
     return svg_doc(W, H, body, "", "A polymath. " + QUOTE + " " + BIO)
 
