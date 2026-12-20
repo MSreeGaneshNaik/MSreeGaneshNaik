@@ -16,10 +16,10 @@ DATA = os.path.join(HERE, "certs.json")
 CMD = "ls ~/certifications"
 # one glow at a time: it passes over the first certificate, then the next, and so on through all of them, rests, and
 # starts again from the first. The sheen moves at an even speed from 1.2 card-widths left of a card to 1.2 right of it,
-# so it is only on the card for the middle 1/2.4 of each SHEEN_PASS; the next card's pass starts SHEEN_STEP later, just
-# when the glow leaves one card plus a beat for the gap, so it hands straight over from card to card.
+# so it is only on the card for the middle 1/2.4 of each SHEEN_PASS; the next card's pass starts SHEEN_STEP later, a
+# moment before the glow leaves one card, so it is already arriving on the next and never seems to pause between them.
 SHEEN_PASS, SHEEN_REST, SHEEN_START = 1.2, 1.6, 1.5
-SHEEN_STEP = SHEEN_PASS / 2.4 + .05
+SHEEN_STEP = SHEEN_PASS / 2.4 - .04
 TRIM = {"vertex-prompt-design.jpg": 4}  # rows of screenshot edge under the badge's colour bar
 
 
