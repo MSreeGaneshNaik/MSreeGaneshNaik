@@ -181,7 +181,7 @@ def portrait():
             f'<g clip-path="url(#b1)"><use class="g1" href="#eimg" filter="url(#rad)"/></g>'
             f'<g clip-path="url(#b2)"><use class="g2" href="#eimg"/></g></g>'
             + rbody + cbody + term)
-    return svg_doc(W, H, body, css, [], "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
+    return svg_doc(W, H, body, css, "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
 
 
 # ------------------------------------------------------------------ the header: ink line, the command types itself
@@ -201,7 +201,7 @@ def header():
             f'<text x="18" y="26.5" font-family="{FAMILY["DM"]}" font-size="11" xml:space="preserve">{spans}<tspan fill="{PLASTER}">{cmd}</tspan></text>'
             f'<g class="ty"><rect x="{x:.2f}" y="11" width="{len(cmd) * cw + 3:.2f}" height="22" fill="{INK}"/>'
             f'<rect class="cur" x="{x + 1:.2f}" y="15" width="1.8" height="14" fill="{RGREEN}" filter="url(#glow)"/></g>')
-    return svg_doc(W, H, body, css, [], "ls --pinned", GLOW)
+    return svg_doc(W, H, body, css, "ls --pinned", GLOW)
 
 
 # ------------------------------------------------------------------ a pinned repo: look 5's row in look 1's plaster
@@ -270,7 +270,7 @@ def row(i, p):
             + names +
             f'<g class="fi">' + dm(f"{lang_x:.1f}", 36, p["lang"], fill=UM) + dm(W - 18, 32, "pinned", fill=UM, anchor="end") + '</g>'
             + f'<g class="dg">{desc}</g></g>')
-    return svg_doc(W, H, body, "".join(css), [], f'{p["name"]}: {p["desc"]}')
+    return svg_doc(W, H, body, "".join(css), f'{p["name"]}: {p["desc"]}')
 
 
 # ------------------------------------------------------------------ the bio, on the same plaster
@@ -301,7 +301,7 @@ def about():
         y += lh
     H = y - lh + 34
     body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body
-    return svg_doc(W, H, body, "", [], "A polymath. " + QUOTE + " " + BIO)
+    return svg_doc(W, H, body, "", "A polymath. " + QUOTE + " " + BIO)
 
 
 def link_chip(label):
@@ -312,4 +312,4 @@ def link_chip(label):
     body = (f'<rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
             + dm(f"{x:.1f}", 29.5, label, size=FS, fill=INK) +
             arrow_ne(x + tw + 8, 18, 10, RRED, 1.6))
-    return svg_doc(W, H, body, "", [], label)
+    return svg_doc(W, H, body, "", label)

@@ -123,7 +123,7 @@ def m_portrait():
             f'<g clip-path="url(#b1)"><use class="g1" href="#eimg" filter="url(#rad)"/></g>'
             f'<g clip-path="url(#b2)"><use class="g2" href="#eimg"/></g></g>'
             + rbody + cbody + term)
-    return svg_doc(W, round(H), body, css, [], "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
+    return svg_doc(W, round(H), body, css, "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
 
 
 # ------------------------------------------------------------------ phone: the ink header
@@ -144,7 +144,7 @@ def m_header():
             f'<text x="16" y="24.5" font-family="{FAMILY["DM"]}" font-size="{fs}" xml:space="preserve">{spans}<tspan fill="{PLASTER}">{cmd}</tspan></text>'
             f'<g class="ty"><rect x="{x:.2f}" y="9" width="{len(cmd) * cw + 3:.2f}" height="22" fill="{INK}"/>'
             f'<rect class="cur" x="{x + 1:.2f}" y="13" width="2" height="15" fill="{RGREEN}" filter="url(#glow)"/></g>')
-    return svg_doc(W, H, body, css, [], "ls --pinned", GLOW)
+    return svg_doc(W, H, body, css, "ls --pinned", GLOW)
 
 
 # ------------------------------------------------------------------ phone: a pinned repo, same reveal, type sized for a phone
@@ -206,7 +206,7 @@ def m_row(i, p):
             + names +
             f'<g class="fi">' + dm(nx, 61, meta, size=12.5, fill=UM) + '</g>'
             + f'<g class="dg">{desc}</g></g>')
-    return svg_doc(W, H, body, "".join(css), [], f'{p["name"]}: {p["desc"]}')
+    return svg_doc(W, H, body, "".join(css), f'{p["name"]}: {p["desc"]}')
 
 
 # ------------------------------------------------------------------ phone: cat about.md
@@ -232,7 +232,7 @@ def m_about():
         y += lh
     H = y - lh + 30
     body = f'<rect width="{W}" height="{H}" rx="16" fill="{PLASTER}"/>' + body
-    return svg_doc(W, H, body, "", [], "A polymath. " + QUOTE + " " + BIO)
+    return svg_doc(W, H, body, "", "A polymath. " + QUOTE + " " + BIO)
 
 
 def m_chip(label):
@@ -243,7 +243,7 @@ def m_chip(label):
     body = (f'<rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
             + dm(f"{x:.1f}", 32, label, size=FS, fill=INK) +
             arrow_ne(x + tw + 9, 20, 11, RRED, 1.7))
-    return svg_doc(W, H, body, "", [], label)
+    return svg_doc(W, H, body, "", label)
 
 
 # ------------------------------------------------------------------ the README

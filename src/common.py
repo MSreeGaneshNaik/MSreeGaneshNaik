@@ -53,7 +53,7 @@ def font_face(text):
             f"src:url(data:font/woff2;base64,{_font_cache[chars]}) format('woff2')}}")
 
 
-def svg_doc(w, h, body, css="", fonts=(), title="", defs=""):
+def svg_doc(w, h, body, css="", title="", defs=""):
     text = html.unescape(re.sub(r"<[^>]+>", "", body))
     face = font_face(text) if "font-family=\"'DM'" in body else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '

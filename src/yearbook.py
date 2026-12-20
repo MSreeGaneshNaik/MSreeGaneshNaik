@@ -53,14 +53,14 @@ def desk():
     ih = iw * HH / HW
     cap_y = mat + ih + 25  # the certificates' caption sits 25 units under the image, in 12.5-unit type
     H = round(cap_y + 14)
-    t0, css = C._open(0)
+    _, css = C._open(0)
     hcss, hero = _hero(mat, mat, iw, 6)
     fs = 12.5
     tx = mat + 3 + (len(TITLE) + 1) * fs * DMW
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + hero +
             '<g class="fi">' + dm(mat + 3, f"{cap_y:.1f}", TITLE, size=fs, fill=INK) +
             dm(f"{tx:.1f}", f"{cap_y:.1f}", "· " + LINE, size=fs, fill=UM) + '</g></g>')
-    return svg_doc(W, H, body, "".join(css) + hcss, [], ALT)
+    return svg_doc(W, H, body, "".join(css) + hcss, ALT)
 
 
 def mobile():
@@ -70,11 +70,11 @@ def mobile():
     lines = wrap_text(LINE, int((W - 2 * (mat + 3)) / (12 * DMW)))
     y0 = mat + ih + 26
     H = round(y0 + 19 * len(lines) + 16)
-    t0, css = C._open(0)
+    _, css = C._open(0)
     hcss, hero = _hero(mat, mat, iw, 6)
     text = dm(mat + 3, f"{y0:.1f}", TITLE, size=13.5, fill=INK)
     for j, line in enumerate(lines):
         text += dm(mat + 3, f"{y0 + 19 * (j + 1):.1f}", line, size=12, fill=UM)
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + hero +
             '<g class="fi">' + text + '</g></g>')
-    return svg_doc(W, H, body, "".join(css) + hcss, [], ALT)
+    return svg_doc(W, H, body, "".join(css) + hcss, ALT)
