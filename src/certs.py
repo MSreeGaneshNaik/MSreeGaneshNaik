@@ -15,9 +15,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "certs.json")
 CMD = "ls ~/certifications"
 # one glow at a time: it passes over the first certificate, then the next, and so on through all of them, rests, and
-# starts again from the first. Each pass takes SHEEN_PASS seconds and the next starts as it ends (SHEEN_STEP), so the glow
-# seems to flow from card to card; the first starts once every card has opened.
-SHEEN_PASS, SHEEN_STEP, SHEEN_REST, SHEEN_START = 1.2, 1.2, 2.0, 1.5
+# starts again from the first. The sheen moves at an even speed from 1.2 card-widths left of a card to 1.2 right of it,
+# so it is only on the card for the middle 1/2.4 of each SHEEN_PASS; the next card's pass starts SHEEN_STEP later, just
+# when the glow leaves one card plus a beat for the gap, so it hands straight over from card to card.
+SHEEN_PASS, SHEEN_REST, SHEEN_START = 1.2, 1.6, 1.5
+SHEEN_STEP = SHEEN_PASS / 2.4 + .05
 TRIM = {"vertex-prompt-design.jpg": 4}  # rows of screenshot edge under the badge's colour bar
 
 
@@ -105,7 +107,7 @@ def _image(href, x, y, w, h, uid, t, n):
     L = (w * abs(dx) + h * abs(dy)) / 2      # half the CSS gradient line for this box
     css = (f"@keyframes be{{from{{transform:scale(.94);opacity:0}}to{{transform:none;opacity:1}}}}"
            f".be{{transform-origin:{cx:.1f}px {cy:.1f}px;animation:be .5s cubic-bezier(.165,.84,.44,1) {t:.2f}s both}}"
-           f"@keyframes bs{{0%{{transform:translateX({-1.2 * w:.1f}px);animation-timing-function:ease-out}}"
+           f"@keyframes bs{{0%{{transform:translateX({-1.2 * w:.1f}px)}}"
            f"{100 * SHEEN_PASS / cycle:.2f}%,100%{{transform:translateX({1.2 * w:.1f}px)}}}}"
            f".bs{{transform:translateX({1.2 * w:.1f}px);animation:bs {cycle:.1f}s linear {SHEEN_START + uid * SHEEN_STEP:.2f}s infinite}}")
     sheen = ''.join(f'<stop offset="{o}" stop-color="#fff" stop-opacity="{op}"/>' for o, op in ((0, 0), (.42, 0), (.5, .5), (.58, 0), (1, 0)))
