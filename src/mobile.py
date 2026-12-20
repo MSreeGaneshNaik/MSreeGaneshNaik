@@ -247,11 +247,14 @@ def m_chip(label):
 
 
 # ------------------------------------------------------------------ the README
-# the first screen on a desktop ends at the links. GitHub starts the README 192px down, and the links end at
-# LINKS_B0 + LINKS_K * (c - LINKS_C0) px for a README column of c px, where c = min(viewport width - 449, 846)
-# (measured live). On a taller screen a blank float in front of the certificates pushes them just past the bottom
-# edge; the browser picks the one spacer that fits from height bands, and a shorter screen gets none.
+# on a desktop each screenful holds one section: the opening view ends at the links, and a section whose bar is
+# scrolled to the top fills the view without the next one showing. GitHub starts the README 192px down; for a README
+# column of c px, where c = min(viewport width - 449, 846), the links end at LINKS_B0 + LINKS_K * (c - LINKS_C0) px
+# and the certificates run CERT_H0 + CERT_K * (c - LINKS_C0) px from their bar to the yearbook's (measured live).
+# On a taller screen a blank float in front of the next section pushes it just past that screen; the browser picks
+# the one spacer that fits from height bands, and a shorter screen gets none.
 LINKS_C0, LINKS_B0, LINKS_K = 563, 684, 0.8657
+CERT_H0, CERT_K = 491, 0.876
 SCREEN_WIDTHS = [(1295, 846), (1270, 821), (1150, 701), (1012, 563)]  # min viewport width, narrowest column there
 SAFE = 6  # px of slack below the bottom edge
 
@@ -260,11 +263,16 @@ def links_bottom(c):
     return LINKS_B0 + LINKS_K * (c - LINKS_C0)
 
 
-def screen_gaps():
-    """[(media query, spacer height in 846-wide units or 0)] in source order, widest screens first."""
+def cert_height(c):
+    return CERT_H0 + CERT_K * (c - LINKS_C0)
+
+
+def screen_gaps(used):
+    """[(media query, spacer height in 846-wide units or 0)] in source order, widest screens first, for a screen
+    that already shows used(c) px."""
     out = []
     for w, c in SCREEN_WIDTHS:
-        b = links_bottom(c)
+        b = used(c)
         tops = list(range(int(b), 1300, 40)) + list(range(1300, 1620, 80)) + list(range(1620, 2421, 160))
         bands = []
         for i, t in enumerate(tops):
@@ -279,8 +287,8 @@ def gap_svg(u):
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="846" height="{u}" viewBox="0 0 846 {u}"/>'
 
 
-def screen_spacer():
-    srcs = "".join(f'<source media="{q}" srcset="{RAW}{f"gap-{u}.svg" if u else "none.svg"}">' for q, u in screen_gaps())
+def screen_spacer(used):
+    srcs = "".join(f'<source media="{q}" srcset="{RAW}{f"gap-{u}.svg" if u else "none.svg"}">' for q, u in screen_gaps(used))
     return (f'<picture><source media="{MQ}" srcset="{RAW}none.svg">{srcs}'
             f'<img align="right" width="100%" src="{RAW}none.svg" alt=""></picture>')
 
@@ -323,7 +331,7 @@ def readme():
     if certs:
         # one block, like the hero: desktop floats (bar, then cards two to a row), then the phone's full-width floats
         L.append("<p>")
-        L.append(screen_spacer())  # pushes the certificates below the first screen on a tall desktop
+        L.append(screen_spacer(links_bottom))  # pushes the certificates below the first screen on a tall desktop
         L.append(f'<a href="{CERTS_PAGE}">' + pic("cert-header.svg", "none.svg", CERT_HEAD_PCT, "left", C.CMD) + '</a>')
         for i, c in enumerate(certs):
             L.append(f'<a href="{c["url"]}">' + pic(f"{C.slug(i, c)}.svg", "none.svg", CERT_PCT, "left", esc(C.label(c))) + '</a>')
@@ -332,7 +340,8 @@ def readme():
             L.append(f'<a href="{c["url"]}">' + pic("none.svg", f"m-{C.slug(i, c)}.svg", "100%", "right", esc(C.label(c))) + '</a>')
         L += ["</p>", ""]
     # the yearbook: its bar opens the repo, its card opens the live site
-    L += ["<p>" + f'<a href="{Y.REPO}">' + pic("yb-header.svg", "m-yb-header.svg", "100%", None, Y.CMD) + '</a><br>',
+    yb_gap = screen_spacer(cert_height) if certs else ""  # keeps the yearbook off the certificates' screen
+    L += ["<p>" + yb_gap + f'<a href="{Y.REPO}">' + pic("yb-header.svg", "m-yb-header.svg", "100%", None, Y.CMD) + '</a><br>',
           f'<a href="{Y.SITE}">' + pic("yearbook.svg", "m-yearbook.svg", "100%", None, esc(Y.ALT)) + '</a></p>', ""]
     return "\n".join(L)
 
@@ -384,7 +393,7 @@ def main():
     files["yearbook.svg"] = pad_top(Y.desk(), (20 - LINE_GAP) * 1014 / 846)
     files["m-yb-header.svg"] = hairline(pad_top(Y.m_header(), M_YB_HEAD_GAP), -17, 0, 360, "t")
     files["m-yearbook.svg"] = pad_top(Y.mobile(), max(0, (8.6 - LINE_GAP) * 360 / 308))
-    for u in {u for _, u in screen_gaps() if u}:
+    for u in {u for used in (links_bottom, cert_height) for _, u in screen_gaps(used) if u}:
         files[f"gap-{u}.svg"] = gap_svg(u)
     for n in os.listdir(f"{OUT}/assets"):  # spacers from an older band table
         if n.startswith("gap-") and n not in files:
