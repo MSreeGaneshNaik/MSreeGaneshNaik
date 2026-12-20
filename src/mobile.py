@@ -316,9 +316,9 @@ def main():
     files = {"portrait.svg": portrait(), "header.svg": header()}
     for i, p in enumerate(PINS):
         files[f"{i + 1}-{p['key']}.svg"] = pad_top(row(i, p), ROW_GAP)
-    # desktop: one partition line, above the about card (centred in the gap under the pinned column); none under it,
-    # and no padding: the links sit GitHub's paragraph gap below the card
-    files["about.svg"] = hairline(pad_top(about(), 40), -21, 0, 880, "t")
+    # desktop: no partition line around the about card, only the gap under the pinned column; the links sit
+    # GitHub's paragraph gap below the card
+    files["about.svg"] = pad_top(about(), 40)
     files["link-portfolio.svg"] = link_chip("Portfolio")
     files["link-linkedin.svg"] = link_chip("LinkedIn")
     files["link-repos.svg"] = link_chip("All repositories")
@@ -327,9 +327,8 @@ def main():
     files["m-header.svg"] = hairline(pad_top(pad_bottom(m_header(), 10), 24), -17, 0, 360, "t")
     for i, p in enumerate(PINS):
         files[f"m-{i + 1}-{p['key']}.svg"] = pad_bottom(m_row(i, p), 10)
-    # phone: like desktop, no line between the about card and the links, and a tighter gap there
-    mab = pad_top(m_about(), 24)
-    files["m-about.svg"] = hairline(mab, -18.25, 0, 360, "t")
+    # phone: like desktop, no line above or below the about card, and a tighter gap there
+    files["m-about.svg"] = pad_top(m_about(), 24)
     for lab, n in [("Portfolio", "portfolio"), ("LinkedIn", "linkedin"), ("All repositories", "repos")]:
         files[f"m-link-{n}.svg"] = pad_bottom(m_chip(lab), 8)
     certs = C.load()
