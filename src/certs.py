@@ -14,7 +14,10 @@ from common import INK, PLASTER, FAMILY, esc, svg_doc, wrap_text
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "certs.json")
 CMD = "ls ~/certifications"
-SHEEN_EVERY = 4  # seconds between the glow passes over each certificate
+# one glow at a time: it passes over the first certificate, then the next, and so on through all of them, rests, and
+# starts again from the first. Each pass takes SHEEN_PASS seconds and the next starts as it ends (SHEEN_STEP), so the glow
+# seems to flow from card to card; the first starts once every card has opened.
+SHEEN_PASS, SHEEN_STEP, SHEEN_REST, SHEEN_START = 1.2, 1.2, 2.0, 1.5
 TRIM = {"vertex-prompt-design.jpg": 4}  # rows of screenshot edge under the badge's colour bar
 
 
@@ -89,21 +92,22 @@ def _open(i):
                 f"@keyframes fi{{from{{opacity:0}}to{{opacity:1}}}}.fi{{animation:fi .2s ease-out {t0 + 0.18:.2f}s both}}"]
 
 
-def _image(href, x, y, w, h, uid, t):
+def _image(href, x, y, w, h, uid, t, n):
     """The certificate, clipped to soft corners, with a hairline edge so a white badge still reads on plaster.
     It arrives the way Claude Academy shows a badge on its verification page: it settles in from 94% scale while
-    fading up (0.5s, ease-out-quart), then a soft white sheen sweeps across it (1.2s), and again every SHEEN_EVERY
-    seconds; the cards' sheens follow one another left to right because the cards open 100ms apart.
+    fading up (0.5s, ease-out-quart). A soft white sheen then sweeps across it (1.2s) in its turn: card `uid` of `n`
+    takes the single glow that flows through all the certificates in order, then waits for the next round.
     Reduced motion shows the badge still, with no sheen. Returns (css, markup)."""
     cx, cy = x + w / 2, y + h / 2
+    cycle = (n - 1) * SHEEN_STEP + SHEEN_PASS + SHEEN_REST
     a = math.radians(105)                    # CSS 105deg: to the right and a little down
     dx, dy = math.sin(a), -math.cos(a)
     L = (w * abs(dx) + h * abs(dy)) / 2      # half the CSS gradient line for this box
     css = (f"@keyframes be{{from{{transform:scale(.94);opacity:0}}to{{transform:none;opacity:1}}}}"
            f".be{{transform-origin:{cx:.1f}px {cy:.1f}px;animation:be .5s cubic-bezier(.165,.84,.44,1) {t:.2f}s both}}"
            f"@keyframes bs{{0%{{transform:translateX({-1.2 * w:.1f}px);animation-timing-function:ease-out}}"
-           f"{100 * 1.2 / SHEEN_EVERY:.1f}%,100%{{transform:translateX({1.2 * w:.1f}px)}}}}"
-           f".bs{{transform:translateX({1.2 * w:.1f}px);animation:bs {SHEEN_EVERY}s linear {t + .5:.2f}s infinite}}")
+           f"{100 * SHEEN_PASS / cycle:.2f}%,100%{{transform:translateX({1.2 * w:.1f}px)}}}}"
+           f".bs{{transform:translateX({1.2 * w:.1f}px);animation:bs {cycle:.1f}s linear {SHEEN_START + uid * SHEEN_STEP:.2f}s infinite}}")
     sheen = ''.join(f'<stop offset="{o}" stop-color="#fff" stop-opacity="{op}"/>' for o, op in ((0, 0), (.42, 0), (.5, .5), (.58, 0), (1, 0)))
     return css, (f'<clipPath id="ci{uid}"><rect x="{x}" y="{y}" width="{w}" height="{h:.2f}" rx="6"/></clipPath>'
                  f'<linearGradient id="sg{uid}" gradientUnits="userSpaceOnUse" x1="{cx - dx * L:.1f}" y1="{cy - dy * L:.1f}" '
@@ -121,7 +125,7 @@ def desk(i, c):
     cap_y = mat + ih + 25
     H = round(cap_y + 14)
     t0, css = _open(i)
-    icss, img = _image(thumb(c, 540), mat, mat, iw, ih, i, t0 + .15)
+    icss, img = _image(thumb(c, 540), mat, mat, iw, ih, i, t0 + .15, len(load()))
     css.append(icss)
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>'
             + img +
@@ -150,7 +154,7 @@ def mobile(i, c):
         title += (dm(x, f"{y:.1f}", line, size=fs, fill=INK) +
                   f'<rect class="ty{j}" x="{x - 1}" y="{y - fs * 0.95:.1f}" width="{w + 4:.1f}" height="{fs * 1.3:.1f}" fill="{PLASTER}"/>')
         t += dur + 0.02
-    icss, img = _image(thumb(c, 400), pad, pad, tw, th, i, t0 + .15)
+    icss, img = _image(thumb(c, 400), pad, pad, tw, th, i, t0 + .15, len(load()))
     css.append(icss)
     # the caption on one line, or, when it is too long for the column (a long issuer), issuer above month
     cap = caption(c)
