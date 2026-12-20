@@ -247,6 +247,44 @@ def m_chip(label):
 
 
 # ------------------------------------------------------------------ the README
+# the first screen on a desktop ends at the links. GitHub starts the README 192px down, and the links end at
+# LINKS_B0 + LINKS_K * (c - LINKS_C0) px for a README column of c px, where c = min(viewport width - 449, 846)
+# (measured live). On a taller screen a blank float in front of the certificates pushes them just past the bottom
+# edge; the browser picks the one spacer that fits from height bands, and a shorter screen gets none.
+LINKS_C0, LINKS_B0, LINKS_K = 563, 684, 0.8657
+SCREEN_WIDTHS = [(1295, 846), (1270, 821), (1150, 701), (1012, 563)]  # min viewport width, narrowest column there
+SAFE = 6  # px of slack below the bottom edge
+
+
+def links_bottom(c):
+    return LINKS_B0 + LINKS_K * (c - LINKS_C0)
+
+
+def screen_gaps():
+    """[(media query, spacer height in 846-wide units or 0)] in source order, widest screens first."""
+    out = []
+    for w, c in SCREEN_WIDTHS:
+        b = links_bottom(c)
+        tops = list(range(int(b), 1300, 40)) + list(range(1300, 1620, 80)) + list(range(1620, 2421, 160))
+        bands = []
+        for i, t in enumerate(tops):
+            h_top = tops[i + 1] if i + 1 < len(tops) else 2800  # the band covers screens t..h_top px tall
+            need = (h_top - b - 1 + SAFE) * 846 / c  # in the spacer's units; it is drawn c px wide
+            bands.append((f"(min-width: {w}px) and (min-height: {t}px)", int(-(-need // 10) * 10)))
+        out += bands[::-1] + [(f"(min-width: {w}px)", 0)]
+    return out
+
+
+def gap_svg(u):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="846" height="{u}" viewBox="0 0 846 {u}"/>'
+
+
+def screen_spacer():
+    srcs = "".join(f'<source media="{q}" srcset="{RAW}{f"gap-{u}.svg" if u else "none.svg"}">' for q, u in screen_gaps())
+    return (f'<picture><source media="{MQ}" srcset="{RAW}none.svg">{srcs}'
+            f'<img align="right" width="100%" src="{RAW}none.svg" alt=""></picture>')
+
+
 def pic(desk_src, mob_src, width, align, alt):
     """One element: desktop image by default, swapped below the breakpoint."""
     a = f' align="{align}"' if align else ""
@@ -285,6 +323,7 @@ def readme():
     if certs:
         # one block, like the hero: desktop floats (bar, then cards two to a row), then the phone's full-width floats
         L.append("<p>")
+        L.append(screen_spacer())  # pushes the certificates below the first screen on a tall desktop
         L.append(f'<a href="{CERTS_PAGE}">' + pic("cert-header.svg", "none.svg", CERT_HEAD_PCT, "left", C.CMD) + '</a>')
         for i, c in enumerate(certs):
             L.append(f'<a href="{c["url"]}">' + pic(f"{C.slug(i, c)}.svg", "none.svg", CERT_PCT, "left", esc(C.label(c))) + '</a>')
@@ -345,6 +384,11 @@ def main():
     files["yearbook.svg"] = pad_top(Y.desk(), (20 - LINE_GAP) * 1014 / 846)
     files["m-yb-header.svg"] = hairline(pad_top(Y.m_header(), M_YB_HEAD_GAP), -17, 0, 360, "t")
     files["m-yearbook.svg"] = pad_top(Y.mobile(), max(0, (8.6 - LINE_GAP) * 360 / 308))
+    for u in {u for _, u in screen_gaps() if u}:
+        files[f"gap-{u}.svg"] = gap_svg(u)
+    for n in os.listdir(f"{OUT}/assets"):  # spacers from an older band table
+        if n.startswith("gap-") and n not in files:
+            os.remove(f"{OUT}/assets/{n}")
     total = 0
     for n, s in files.items():
         open(f"{OUT}/assets/{n}", "w").write(s)
