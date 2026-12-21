@@ -2,6 +2,7 @@
 with radium red and radium green as the only accents. mobile.py assembles them into the README."""
 from common import *
 from boot import glitch_css, cursor
+import poinciana
 
 DMW = 350 / 550                     # Departure Mono advance, in em
 P2, P3 = "#DCD6C6", "#CDC6B3"       # plaster tone steps (look 1)
@@ -287,10 +288,13 @@ BIO = ("I design the interface, build the engine underneath, train the model tha
        "and wire the circuit it runs on. IIT Bhubaneswar, class of ’26. Based in Bengaluru, always mid-build.")
 
 
+TREE_W = 310  # units on the about card's right kept for the flame tree (poinciana.py); the text wraps short of it
+
+
 def about():
     W = 880
     FS, lh = 15, 25
-    per = int((W - 56) / (FS * DMW))
+    per = int((W - 56 - TREE_W) / (FS * DMW))
     qlines = ["A jack of all trades is a master of none,", "but oftentimes better than a master of one."]  # break at the comma, no widow
     blines = wrap_text(BIO, per)
     neon = f' stroke="{INK}" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round"'
@@ -308,8 +312,10 @@ def about():
         body += dm(28, y, l, size=FS, fill=INK)
         y += lh
     H = y - lh + 28
-    body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body
-    return svg_doc(W, H, body, "", "A polymath. " + QUOTE + " " + BIO)
+    # the flame tree stands on the card's right, its petal carpet just under the last line
+    css, defs, tree = poinciana.placed(W - 28 - poinciana.R, H - 24, 1)
+    body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body + tree
+    return svg_doc(W, H, body, css, "A polymath. " + QUOTE + " " + BIO, defs)
 
 
 def link_chip(label):

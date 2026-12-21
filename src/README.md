@@ -13,6 +13,7 @@ python3 src/mobile.py          # rewrites readme.md and assets/
 |---|---|
 | `mobile.py` | The README itself, the phone cards, the partition lines and spacing |
 | `mix.py` | The desktop cards: portrait, `ls --pinned` bar, pinned repos, about, links |
+| `poinciana.py` | The flame tree on the about card's right: vector crown, fern fringe and petal carpet, with CSS sway and falling petals (`python3 src/poinciana.py > tree.svg` previews it alone) |
 | `certs.py`, `certs.json`, `certs_img/` | The certifications: each certificate image, linked to its verification page |
 | `yearbook.py`, `yearbook/hero.svg` | The yearbook section: its `open` bar (to the repo) and its hero on a plaster card (to the live site) |
 | `boot.py` | The portrait glitch timing and the line cursor |
