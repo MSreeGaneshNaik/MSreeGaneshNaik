@@ -755,7 +755,7 @@ def cloud(rnd, w, h):
 def clouds_svg(rnd):
     """The clouds, each drifting downwind (leftward on the card, with the smoke and the breeze) a pixel at a time,
     fading in and out at the ends of its loop. Returns (css, svg)."""
-    css = ("@keyframes cg{0%{opacity:0}5%{opacity:.5}10%{opacity:1}90%{opacity:.5}95%{opacity:0}100%{opacity:0}}"
+    css = ("@keyframes cg{0%{opacity:0}2%{opacity:.5}4%{opacity:1}96%{opacity:.5}98%{opacity:0}100%{opacity:0}}"
            ".cg{animation:cg 1s step-end infinite;animation-duration:inherit;animation-delay:inherit}")
     svg = ""
     for k, (cx, cy, w, h, drift, dur) in enumerate(CLOUDS):
