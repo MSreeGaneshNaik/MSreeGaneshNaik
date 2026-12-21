@@ -10,7 +10,7 @@ import mix
 import certs as C
 import yearbook as Y
 from mix import (mouse_fx, pin_icon, PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
-                 portrait, header, row, about, link_chip)
+                 portrait, header, row, about, link_chip, ROW_W)
 from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, ring, chip, arrow_ne, wrap_text)
 from boot import glitch_css, cursor
 
@@ -21,7 +21,7 @@ OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo ro
 REF = os.environ.get("ASSET_REF", "main")
 RAW = f"https://raw.githubusercontent.com/MSreeGaneshNaik/MSreeGaneshNaik/{REF}/assets/"
 MQ = "(max-width: 1011px)"
-P_PCT, R_PCT, C_PCT = "36.5%", "56%", "26%"
+P_PCT, R_PCT, C_PCT = "36.5%", "59.7%", "26%"
 CERT_PCT = "29.6%"  # three mini certificates and their 20px float padding fit down to the 563px column at 1012
 CERT_HEAD_PCT = "93.8%"  # the bar spans a row of three (3 x 29.6% + 40px) at 1280; a few px short at 1012
 CERTS_PAGE = LINKEDIN + "details/certifications/"
@@ -33,7 +33,9 @@ M_CERT_HEAD_GAP = 24
 # certificates' gutter, less the few px GitHub's line box already leaves under an inline image (LINE_GAP)
 LINE_GAP = 6  # px under an inline image in GitHub's 16px/1.5 paragraph, measured
 YB_HEAD_GAP, M_YB_HEAD_GAP = 40, 24
-ROW_GAP = 4.65  # units above each desktop row, so the pinned column ends level with the portrait
+# units above each desktop row, so the pinned column (a 44-unit bar and four 91-unit rows, ROW_W wide) ends level
+# with the 440x600 portrait
+ROW_GAP = (600 / 440 * float(P_PCT[:-1]) * ROW_W / float(R_PCT[:-1]) - 44) / 4 - 91
 
 
 def _vb(svg):
@@ -259,20 +261,21 @@ def readme():
          "<!-- desktop and phone: each piece is a <picture>; below 1012px the desktop pieces become a 1px sliver and the phone pieces appear -->",
          "", "<p>"]
     port_alt = "M. Sree Ganesh, an engraved portrait tagged @MSreeGanesh, aka Mr.Robot"
-    # desktop: floats (a hidden float leaves no blank line on a phone)
-    L.append(f'<a href="{SITE}">' + pic("portrait.svg", "none.svg", P_PCT, "left", port_alt) + '</a>')
-    L.append(f'<a href="{GH}?tab=repositories">' + pic("header.svg", "none.svg", R_PCT, "left", "ls --pinned") + '</a>')
-    for i, p in enumerate(PINS):
-        L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic(f"{i + 1}-{p['key']}.svg", "none.svg", R_PCT, "left",
-                                                                  f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
-    # phone: full-width cards, invisible on desktop
+    # phone: full-width floats, invisible on desktop; first, so on a desktop they sit as slivers above everything
     L.append(f'<a href="{SITE}">' + pic("none.svg", "m-portrait.svg", "100%", "right", port_alt) + '</a>')
     L.append(f'<a href="{GH}?tab=repositories">' + pic("none.svg", "m-header.svg", "100%", "right", "ls --pinned") + '</a>')
     for i, p in enumerate(PINS):
         L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic("none.svg", f"m-{i + 1}-{p['key']}.svg", "100%", "right",
                                                                   f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
-    L += ["</p>", "",
-          f'<p><a href="{SITE}">' + pic("about.svg", "m-about.svg", "100%", None, f"A polymath. {esc(QUOTE)} {esc(BIO)}") + '</a>']
+    # desktop: the pinned column floats right, flush with the about card's right edge (a right float's 20px padding
+    # sits on its left, in the gutter), and the portrait is inline beside it, flush left with no padding
+    L.append(f'<a href="{GH}?tab=repositories">' + pic("header.svg", "none.svg", R_PCT, "right", "ls --pinned") + '</a>')
+    for i, p in enumerate(PINS):
+        L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic(f"{i + 1}-{p['key']}.svg", "none.svg", R_PCT, "right",
+                                                                  f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
+    L.append(f'<a href="{SITE}">' + pic("portrait.svg", "none.svg", P_PCT, None, port_alt) + '</a><br>')
+    # the about card starts the next line, one line gap under the portrait; the links follow it in the same paragraph
+    L.append(f'<a href="{SITE}">' + pic("about.svg", "m-about.svg", "100%", None, f"A polymath. {esc(QUOTE)} {esc(BIO)}") + '</a>')
     chips = [("Portfolio", SITE, "link-portfolio.svg", "m-link-portfolio.svg"),
              ("LinkedIn", LINKEDIN, "link-linkedin.svg", "m-link-linkedin.svg"),
              ("All repositories", f"{GH}?tab=repositories", "link-repos.svg", "m-link-repos.svg")]
@@ -298,15 +301,17 @@ def readme():
     return "\n".join(L)
 
 
-def check_fits(col=578):
-    """GitHub's narrowest desktop README column is 578px (a 1012px window). A row of floats wider than that wraps
+def check_fits(col=563):
+    """GitHub's narrowest desktop README column is 563px (a 1012px window). A row of floats wider than that wraps
     and breaks the layout without any error, so refuse to build instead. Each float carries 20px of padding."""
     pct = lambda p: float(p.rstrip("%")) / 100
-    rows = {"portrait and pinned": [P_PCT, R_PCT], "links": [C_PCT] * 3, "certificates": [CERT_PCT] * 3,
-            "certifications bar": [CERT_HEAD_PCT]}
+    rows = {"links": [C_PCT] * 3, "certificates": [CERT_PCT] * 3, "certifications bar": [CERT_HEAD_PCT]}
     for name, widths in rows.items():
         need = sum(pct(w) * col + 20 for w in widths)
         assert need <= col, f"{name}: {need:.0f}px of floats in a {col}px column"
+    # the portrait is inline (no padding) beside the pinned column, which floats right with 20px of padding on its left
+    need = pct(P_PCT) * col + pct(R_PCT) * col + 20
+    assert need <= col, f"portrait and pinned: {need:.0f}px in a {col}px column"
 
 
 def main():
@@ -315,9 +320,9 @@ def main():
     files = {"portrait.svg": portrait(), "header.svg": header()}
     for i, p in enumerate(PINS):
         files[f"{i + 1}-{p['key']}.svg"] = pad_top(row(i, p), ROW_GAP)
-    # desktop: no partition line around the about card, and a gap under the pinned column close to the 4.65-unit
-    # gutter between its rows; the links share the card's paragraph, so they sit one line gap below it
-    files["about.svg"] = pad_top(about(), 4)
+    # desktop: no partition line around the about card; it starts a line under the portrait, so it sits one line gap
+    # (6px) below the portrait and the pinned column, and the links sit one line gap below it
+    files["about.svg"] = about()
     files["link-portfolio.svg"] = link_chip("Portfolio")
     files["link-linkedin.svg"] = link_chip("LinkedIn")
     files["link-repos.svg"] = link_chip("All repositories")
@@ -325,9 +330,10 @@ def main():
     files["m-portrait.svg"] = pad_bottom(m_portrait(), 10)
     files["m-header.svg"] = hairline(pad_top(pad_bottom(m_header(), 10), 24), -17, 0, 360, "t")
     for i, p in enumerate(PINS):
-        files[f"m-{i + 1}-{p['key']}.svg"] = pad_bottom(m_row(i, p), 10)
+        # the last row needs no gutter: the hero's hidden desktop portrait leaves a line (about 21px) under it
+        files[f"m-{i + 1}-{p['key']}.svg"] = pad_bottom(m_row(i, p), 10 if i + 1 < len(PINS) else 0)
     # phone: like desktop, no line above or below the about card, and a tighter gap there
-    files["m-about.svg"] = pad_top(m_about(), 8)
+    files["m-about.svg"] = m_about()
     for lab, n in [("Portfolio", "portfolio"), ("LinkedIn", "linkedin"), ("All repositories", "repos")]:
         files[f"m-link-{n}.svg"] = pad_bottom(m_chip(lab), 8)
     # the links share the about card's paragraph; this keeps the phone's old paragraph gap (16px) above the first one

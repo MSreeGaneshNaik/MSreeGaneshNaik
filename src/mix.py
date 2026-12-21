@@ -11,17 +11,17 @@ RRED, RGREEN = "#FF2D2D", "#39FF14"  # radium red, radium green
 LINKEDIN = "https://www.linkedin.com/in/m-sree-ganesh/"  # from the portfolio's Send word section
 
 PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026; MouseMood replaced voice-to-mind 19 Dec), descriptions from each repo's About and README
-    dict(icon="wheel", icon_at=((432, 62), (305, 42)), key="convmog", name="convmog", lang="Swift", color=RRED,
+    dict(icon="wheel", icon_at=((464, 62), (305, 42)), key="convmog", name="convmog", lang="Swift", color=RRED,
          desc="Shift-drag any file on your Mac and a glass wheel of formats appears. Drop to convert, locally."),
-    dict(icon="bloom", icon_at=((432, 62), (305, 42)), key="bloomtype", name="BloomType", lang="HTML", color=RRED,
+    dict(icon="bloom", icon_at=((464, 62), (305, 42)), key="bloomtype", name="BloomType", lang="HTML", color=RRED,
          desc="Type a word. A garden grows around it, then export it as a looping video, PNGs or an embed."),
-    dict(icon="moon", icon_at=((432, 62), (316, 42)), key="chandrayaan", name="chandrayaan-anatomy", lang="three.js", color=RGREEN,
+    dict(icon="moon", icon_at=((464, 62), (316, 42)), key="chandrayaan", name="chandrayaan-anatomy", lang="three.js", color=RGREEN,
          desc="Chandrayaan 1, 2 and 3 and their rockets in 3D: take them apart, fire the engines, land Vikram."),
     dict(key="mousemood", name="MouseMood", lang="TypeScript", color=RGREEN,
          desc="An 8 KB model reads the mouse and says, live, when someone looks frustrated, confused, lost or stuck.",
          # a small copy of MouseMood's own pointer wanders the card's empty space: start, glide, rage-press spot,
          # circling centre with its radii, exit (card units, desktop then phone)
-         mouse=dict(desk=((430, 72), (300, 42), (330, 27), (380, 30), 9, 14, (452, 64)),
+         mouse=dict(desk=((462, 72), (332, 42), (362, 27), (412, 30), 9, 14, (484, 64)),
                     phone=((322, 64), (228, 42), (250, 27), (300, 30), 9, 14, (332, 52)))),
 ]
 
@@ -184,9 +184,13 @@ def portrait():
     return svg_doc(W, H, body, css, "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
 
 
+# the desktop pinned column (its bar and rows) is drawn this many units wide; the README sets it at R_PCT of the column
+ROW_W = 512
+
+
 # ------------------------------------------------------------------ the header: ink line, the command types itself
 def header():
-    W, H = 480, 44
+    W, H = ROW_W, 44
     cw = 11 * DMW
     parts = [("msgn@github", RGREEN), (":", SOFT), ("~", PLASTER), ("$ ", SOFT)]
     cmd = "ls --pinned"
@@ -209,7 +213,7 @@ def row(i, p):
     """Reveal, once, done inside ~1s: the card opens left to right (clip, so corners stay round), the name resolves
     from letters into place, the description types itself; rows cascade 100ms apart. Reduced motion shows the end state."""
     import random as _r
-    W, H = 480, 91
+    W, H = ROW_W, 91
     t0 = 0.12 + i * 0.10
     nx = 22
     cw = 11 * DMW
