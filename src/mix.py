@@ -289,7 +289,7 @@ BIO = ("I design the interface, build the engine underneath, train the model tha
 
 
 CAMP_W = 310  # units on the about card's right kept for the camp (camp.py); the text wraps short of it
-LANTERN_TOP = 60  # units added above the prompt for the paper lanterns hanging in the top corners
+PROMPT_X = 70  # the prompt line starts just right of the paper lantern in the top-left corner
 
 
 def about():
@@ -299,10 +299,10 @@ def about():
     qlines = ["A jack of all trades is a master of none,", "but oftentimes better than a master of one."]  # break at the comma, no widow
     blines = wrap_text(BIO, per)
     neon = f' stroke="{INK}" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round"'
-    y_cmd, y_h = 40 + LANTERN_TOP, 86 + LANTERN_TOP  # 6 units less air above the prompt and under the last line than before
+    y_cmd, y_h = 40, 86  # 6 units less air above the prompt and under the last line than before
     y = y_h + 40
-    body = (f'<text x="28" y="{y_cmd}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
-            + dm(28 + 2 * FS * DMW, y_cmd, "cat about.md", size=FS, fill=UM) +
+    body = (f'<text x="{PROMPT_X}" y="{y_cmd}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
+            + dm(PROMPT_X + 2 * FS * DMW, y_cmd, "cat about.md", size=FS, fill=UM) +
             dm(28, y_h, "A polymath.", size=22, fill=INK))
     # the quote, set as a markdown blockquote
     for k, l in enumerate(qlines):

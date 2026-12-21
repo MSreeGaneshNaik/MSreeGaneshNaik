@@ -530,8 +530,9 @@ def scene(W, H):
     css = lcss + ccss + ecss + scss + tcss
     s = PX
     lx = 30  # the lanterns' pivots, in from each top corner
-    lant = (f'<g transform="translate({lx - PIVOT[0] * s} 0) scale({s})">{lsvg}</g>'
-            f'<g transform="translate({W - lx + PIVOT[0] * s} 0) scale(-{s} {s})">{lsvg}</g>')
+    lift = -12  # cords shortened (their tops run off the card's edge) so the tassels clear the heading below
+    lant = (f'<g transform="translate({lx - PIVOT[0] * s} {lift}) scale({s})">{lsvg}</g>'
+            f'<g transform="translate({W - lx + PIVOT[0] * s} {lift}) scale(-{s} {s})">{lsvg}</g>')
     cx0, cy0 = W - 14 - CW * s, H - 8 - CH * s
     camp = f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">{ssvg}{esvg}{csvg}{tsvg}</g>'  # tent on the right
     return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{lant}{camp}</g>'
