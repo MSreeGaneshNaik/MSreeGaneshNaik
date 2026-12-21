@@ -1,4 +1,4 @@
-"""Two paper lanterns in the about card's top corners and a small camp in its bottom right: pixel art drawn as vector
+"""Two paper lanterns in the about card's top corners, clouds drifting over a small camp in its bottom right: pixel art drawn as vector
 squares, so it stays crisp at any zoom.
 
 The camp is laid out as one scene on one ground line, at one scale (about 30 art pixels to a metre): the canvas tent
@@ -8,7 +8,7 @@ Daylight comes from the upper right and shapes everything; the fire adds a flick
 and shadows fall away from it. (The camp is drawn with the tent on the left and mirrored into place, so the code's
 left/right read reversed on the card.)
 
-Golden wheat stands behind the tent's far corner and lavender in front of it; a fern grows at the tent's front
+A trail signpost stands in the background beyond the tent's far corner. Golden wheat stands behind the tent's far corner and lavender in front of it; a fern grows at the tent's front
 corner, hiding its guy-rope stake, and another peeks out behind the barrels. One slow breeze rolls across all of
 them; the wheat's heavy heads nod furthest. Motion is stepped like a sprite: the flames cycle, firelight flickers on the tent, kettle, legs and barrels, the
 tent's tied-back flap lifts a pixel in gusts, embers and smoke rise and steam leaves the spout a pixel at a time; the
@@ -427,6 +427,41 @@ def fern(g, f, bx, by, fronds):
         g.dot(bx + dx, by + 1, c(SHADE[1]))
 
 
+def signpost(g):
+    """A trail signpost in the background behind the tent's far corner: a weathered post with a cap and two arrow
+    boards, one pointing on along the trail and one back to the camp, carved with lettering, nailed on. Smaller than
+    the tent, as it stands further off; the tent hides part of it and the wheat grows in front of its foot."""
+    px, top, ground = 7, 25, 66
+    x, y = g.x, g.y
+    post = (x > px) & (x < px + 2) & (y > top) & (y < ground)
+    boards = []
+    for y0, x0, x1, tip_left in ((28, 0, 15, True), (34, 2, 14, False)):
+        m = np.zeros(x.shape, bool)
+        for r in range(4):
+            inset = (2, 0, 0, 2)[r]  # the point: the outer rows stop two pixels short of the tip
+            a, b = (x0 + inset, x1) if tip_left else (x0, x1 - inset)
+            m |= (y > y0 + r) & (y < y0 + r + 1) & (x > a) & (x < b + 1)
+        boards.append((m, y0, x0, x1))
+    allm = post | np.any([m for m, *_ in boards], 0)
+    g.put(ring(allm), c(INK))
+    g.put(post, c(WOOD[3]))
+    g.put(post & (x > px + 1), c(WOOD[2]))  # the post's shaded side
+    for j in (37, 44, 52, 59):  # grain
+        g.dot(px + 1, j, c(WOOD[1]))
+    for i, (j, col) in enumerate(((top - 1, WOOD[2]), (top - 2, WOOD[3]))):  # a little pyramid cap
+        for k in range(px - 1 + i, px + 3 - i):
+            g.dot(k, j, c(col if k < px + 1 else WOOD[2]))
+    for m, y0, x0, x1 in boards:
+        g.put(m, c(WOOD[4]))
+        g.put(m & (y < y0 + 1), c(WOOD[5]))  # the lit top edge
+        g.put(m & (y > y0 + 3), c(WOOD[3]))
+        for i in range(x0 + 3, x1 - 2):  # carved lettering
+            if (i * 7) % 5 in (0, 1, 3):
+                g.dot(i, y0 + 1 + (i % 2), c(WOOD[1]))
+        g.dot(px + 1, y0 + 2, c(IRON[3]))  # the nail
+    g.put((((x - px - 1) / 3.5) ** 2 + ((y - ground) / 1.2) ** 2 < 1) & ~allm & (g.px < 0), c(SHADE[0]))
+
+
 def wheat_frames():
     """Golden wheat behind the tent's far corner: stalks with a leaf blade, heads of kernels in a herringbone, awns;
     the heavy heads nod further than their stems."""
@@ -435,6 +470,7 @@ def wheat_frames():
     out = []
     for f in range(BREEZE_FRAMES):
         g = Grid(CW, CH)
+        signpost(g)
         for bx, by, h, lean in stalks:
             pts = stem_px(bx, by, h, lean, breeze(f, bx) * 1.3)
             for r, (px, py) in enumerate(pts[:h - 4]):
@@ -529,7 +565,7 @@ def lantern_frames():
             gilt = cap & (np.abs(ly - (y0 + (1.9 if y0 < 20 else .5))) < .6)
             g.put(cap, c(INK))
             g.put(gilt, c(GOLD[1]))
-            g.put(gilt & (lx < -1.5), c(GOLD[2]))
+            g.put(gilt & (np.abs(lx) < 1.5), c(GOLD[2]))
         hook = (np.abs(lx) < 1.2) & (ly >= 7.6) & (ly < 9)
         g.put(hook, c(GOLD[0]))
         # the tassel, hung from the bottom cap and swinging on its own
@@ -540,9 +576,61 @@ def lantern_frames():
         strands = (np.abs(ux) < 1.6 - uy * .08) & (uy >= 2) & (uy < 9)
         g.put(strands, np.where(np.abs(ux) < .5, c(TASSEL[1]), c(TASSEL[0])))
         g.put(knot, c(GOLD[1]))
-        g.put(knot & (ux < 0), c(GOLD[2]))
+        g.put(knot & (np.abs(ux) < .5), c(GOLD[2]))
         out.append(g.px)
     return np.array(out)
+
+
+# ---------------------------------------------------------------- clouds over the camp
+CLOUD = ["#B9B3C6", "#D3CEDD", "#F2F0F5", "#FFFFFF"]  # cool lavender-grey underside to a white crown
+SUN = np.array([.55, -.72, .42]) / np.linalg.norm([.55, -.72, .42])  # on the card the camp's daylight comes from the upper right
+CLOUDS = [  # (x, y) on the card, width and height in art pixels, pixels drifted per loop, seconds per loop
+    (655, 44, 36, 13, 12, 34), (770, 16, 24, 9, 10, 27), (566, 88, 15, 6, 8, 22)]
+
+
+def cloud(rnd, w, h):
+    """A pixel cloud: round puffs on a flat base, the biggest in the middle; lit from the upper right, a cool shadow
+    gathering under the belly."""
+    g = Grid(w, h)
+    x, y = g.x, g.y
+    base = h - 1
+    puffs = [(w / 2 + rnd.uniform(-1, 1), base - h * .25, h * .62)]
+    for side in (-1, 1):
+        px, r = w / 2, h * .62
+        while True:
+            r *= rnd.uniform(.62, .8)
+            px += side * (r * 1.45 + rnd.uniform(0, 1))
+            if r < 2 or abs(px - w / 2) + r > w / 2:
+                break
+            puffs.append((px, base - r * .55, r))
+    z1 = np.full(x.shape, -1e9)
+    nx = ny = nz = np.zeros(x.shape)
+    for cx, cy, r in puffs:
+        dx, dy = (x - cx) / r, (y - cy) / r
+        d2 = dx * dx + dy * dy
+        z = np.where((d2 < 1) & (y <= base + .5), r * np.sqrt(np.clip(1 - d2, 0, 1)), -1e9)
+        win = z > z1
+        z1, nx, ny, nz = np.where(win, z, z1), np.where(win, dx, nx), np.where(win, dy, ny), np.where(win, np.sqrt(np.clip(1 - d2, 0, 1)), nz)
+    on = z1 > -1e8
+    lam = np.clip(nx * SUN[0] + ny * SUN[1] + nz * SUN[2], 0, 1)
+    v = .2 + .8 * lam - .4 * (y > base - 1.5) - .15 * (y > base - 3)
+    g.put(on, ramp(CLOUD, v, g.bay, .35))
+    return g.px
+
+
+def clouds_svg(rnd):
+    """The clouds, each drifting downwind (leftward on the card, with the smoke and the breeze) a pixel at a time,
+    fading in and out at the ends of its loop. Returns (css, svg)."""
+    css = ("@keyframes cg{0%{opacity:0}5%{opacity:.5}10%{opacity:1}90%{opacity:.5}95%{opacity:0}100%{opacity:0}}"
+           ".cg{animation:cg 1s step-end infinite;animation-duration:inherit;animation-delay:inherit}")
+    svg = ""
+    for k, (cx, cy, w, h, drift, dur) in enumerate(CLOUDS):
+        px = cloud(rnd, w, h)
+        css += (f"@keyframes cd{k}{{0%{{transform:translateX(0)}}100%{{transform:translateX(-{drift}px)}}}}"
+                f".cd{k}{{animation:cd{k} {dur}s steps({drift},end) -{rnd.uniform(0, dur):.1f}s infinite}}")
+        svg += (f'<g transform="translate({cx} {cy}) scale({PX})"><g class="cd{k}"><g class="cg">'
+                f'{runs(px >= 0, px)}</g></g></g>')
+    return css, svg
 
 
 # ---------------------------------------------------------------- particles: embers, smoke, steam
@@ -643,7 +731,8 @@ def scene(W, H):
     tcss, tsvg = particles(rnd, "t", 3, (111, 56), 0, 14, (1.8, 2.6), 3,
                            [(35, dots([(0, 0, STEAM[1])])), (75, dots([(0, 0, STEAM[1]), (1, 0, STEAM[0]), (0, -1, STEAM[0])])),
                             (95, dots([(0, 0, STEAM[0]), (2, -1, STEAM[0])]))])
-    css = lcss + ccss + wcss + vcss + ecss + scss + tcss
+    kcss, ksvg = clouds_svg(rnd)
+    css = kcss + lcss + ccss + wcss + vcss + ecss + scss + tcss
     s = PX
     lx = 30  # the lanterns' pivots, in from each top corner
     lift = -12  # cords shortened (their tops run off the card's edge) so the tassels clear the heading below
@@ -652,7 +741,7 @@ def scene(W, H):
     cx0, cy0 = W - 14 - CW * s, H - 8 - CH * s
     camp = (f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">'  # mirrored: tent on the right
             f'{wsvg}{ssvg}{esvg}{csvg}{vsvg}{tsvg}</g>')  # wheat behind the tent, lavender in front of it
-    return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{lant}{camp}</g>'
+    return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{ksvg}{lant}{camp}</g>'
 
 
 if __name__ == "__main__":  # a standalone preview: python3 src/camp.py > camp.svg
