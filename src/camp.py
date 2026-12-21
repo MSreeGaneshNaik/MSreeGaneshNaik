@@ -8,7 +8,9 @@ Daylight comes from the upper right and shapes everything; the fire adds a flick
 and shadows fall away from it. (The camp is drawn with the tent on the left and mirrored into place, so the code's
 left/right read reversed on the card.)
 
-Motion is stepped like a sprite: the flames cycle, firelight flickers on the tent, kettle, legs and barrels, the
+Golden wheat stands behind the tent's far corner and lavender in front of it; a fern grows at the tent's front
+corner, hiding its guy-rope stake, and another peeks out behind the barrels. One slow breeze rolls across all of
+them; the wheat's heavy heads nod furthest. Motion is stepped like a sprite: the flames cycle, firelight flickers on the tent, kettle, legs and barrels, the
 tent's tied-back flap lifts a pixel in gusts, embers and smoke rise and steam leaves the spout a pixel at a time; the
 lanterns swing on their cords, glow brighter and dimmer, and their tassels trail the swing. Frames are stored as one
 base layer of pixels that never change plus, per frame, only the pixels that differ. Seeded, so the same source gives
@@ -153,7 +155,7 @@ def camp_frames():
     g0 = Grid(CW, CH)
     x, y, bay = g0.x, g0.y, g0.bay
     fx, fy = FIRE_AT
-    tufts = [(10, 70), (27, 76), (72, 78), (86, 85), (117, 85), (121, 77), (158, 85)]
+    tufts = [(27, 76), (72, 78), (86, 85), (117, 85), (121, 77), (158, 85)]
     stones = [(fx + 12.5 * math.cos(a), fy - 1 + 3.6 * math.sin(a), rnd.uniform(1.9, 2.6))
               for a in np.linspace(0, math.tau, 10, endpoint=False) + .2]
     embers_on_logs = [(rnd.randint(92, 108), rnd.randint(76, 80)) for _ in range(6)]
@@ -376,6 +378,118 @@ def camp_frames():
     return np.array(out)
 
 
+# ---------------------------------------------------------------- wheat and lavender by the tent's far corner
+BREEZE_FRAMES, BREEZE_STEP = 8, .25
+LAVENDER = ["#4B2F7E", "#6B49A8", "#8E6CCB", "#B49BE2", "#D8CBF5"]
+LAV_LEAF = ["#4F6A47", "#71906A", "#9AB48E"]
+STEM = ["#4F6A3A", "#6E8B52"]
+WHEAT = ["#8C6A2C", "#B8913E", "#D9AE4E", "#F2D27A", "#EBDDA8"]
+
+
+def breeze(f, x0):
+    """How far (pixels) the breeze pushes a stem tip at column x0 in frame f: a wave rolling across the patch."""
+    return 1.6 * math.sin(math.tau * f / BREEZE_FRAMES - x0 * .32)
+
+
+def stem_px(bx, by, h, lean, push, bend=1.6):
+    """The pixel column of a stem at each height: rooted at (bx, by), leaning, its tip pushed by the breeze."""
+    return [(int(round(bx + lean * r + push * (r / h) ** bend)), by - r) for r in range(h + 1)]
+
+
+FERN = ["#163D22", "#245A2D", "#3A7D39", "#5FA347", "#93CF6A"]
+
+
+def fern(g, f, bx, by, fronds):
+    """A fern: fronds arching out from one crown and drooping at their tips, with leaflets either side that shorten
+    toward the tip, lit on top; the back fronds darker. fronds: (angle from upright in degrees, length) pairs."""
+    for k, (ang, L) in enumerate(sorted(fronds, key=lambda a: -a[1])):  # longest (back) first
+        a = math.radians(ang)
+        tone = 1 if k < len(fronds) // 2 else 2
+        push = breeze(f, bx + math.sin(a) * L) * .8
+        prev = None
+        for i in range(1, 2 * L + 1):
+            t = i / (2 * L)
+            px = bx + L * math.sin(a) * t + push * t * t
+            py = by - L * math.cos(a) * t + .55 * L * abs(math.sin(a)) * t * t  # outer fronds arch over and droop
+            if prev is not None and i % 2 == 0 and .15 < t < .95:
+                dx, dy = px - prev[0], py - prev[1]
+                n = math.hypot(dx, dy) or 1
+                nx, ny = -dy / n, dx / n
+                for j in range(1, 1 + max(1, round(2.4 * (1 - t) + .4))):
+                    up = (nx, ny) if ny < 0 else (-nx, -ny)
+                    down = (-up[0], -up[1])
+                    g.dot(int(round(px + up[0] * j)), int(round(py + up[1] * j)), c(FERN[tone + 1]))
+                    g.dot(int(round(px + down[0] * j)), int(round(py + down[1] * j)), c(FERN[tone - 1]))
+            g.dot(int(round(px)), int(round(py)), c(FERN[tone]))
+            prev = (px, py)
+    for dx in (-1, 0, 1):
+        g.dot(bx + dx, by, c(FERN[0]))  # the crown, in its own shade
+        g.dot(bx + dx, by + 1, c(SHADE[1]))
+
+
+def wheat_frames():
+    """Golden wheat behind the tent's far corner: stalks with a leaf blade, heads of kernels in a herringbone, awns;
+    the heavy heads nod further than their stems."""
+    rnd = random.Random(5)
+    stalks = [(bx, rnd.randint(67, 69), rnd.randint(14, 18), rnd.uniform(-.08, .08)) for bx in (1, 3, 5, 7, 10)]
+    out = []
+    for f in range(BREEZE_FRAMES):
+        g = Grid(CW, CH)
+        for bx, by, h, lean in stalks:
+            pts = stem_px(bx, by, h, lean, breeze(f, bx) * 1.3)
+            for r, (px, py) in enumerate(pts[:h - 4]):
+                g.dot(px, py, c(WHEAT[0] if r < h * .45 else WHEAT[1]))
+            lx, ly = pts[h // 3]
+            g.dot(lx - 1, ly - 1, c(STEM[1]))  # a leaf blade
+            g.dot(lx - 2, ly - 2, c(STEM[1]))
+            for r in range(h - 5, h + 1):  # the head: kernels either side of the spine on alternate rows
+                px, py = pts[r]
+                g.dot(px, py, c(WHEAT[2]))
+                if (r - h) % 2 == 0:
+                    g.dot(px - 1, py, c(WHEAT[3]))
+                    g.dot(px + 1, py, c(WHEAT[0]))
+            tx, ty = pts[h]
+            for k in (1, 2, 3):  # awns, swept further by the wind
+                g.dot(tx + round(breeze(f, bx) * .4 * k / 3), ty - k, c(WHEAT[4]))
+        fern(g, f, 153, 71, [(-70, 7), (-35, 9), (5, 10), (40, 9), (75, 7)])  # peeking out behind the barrels
+        out.append(g.px)
+    return np.array(out)
+
+
+def lavender_frames():
+    """Lavender in front of the tent's far corner: a cushion of grey-green leaves, slim stems, flower spikes in
+    whorls, lit on the daylight side."""
+    rnd = random.Random(6)
+    plants = [(3, 77), (9, 75), (15, 78)]
+    stems = {p: [(dx0, rnd.randint(8, 12), dx0 * .11 + rnd.uniform(-.04, .04)) for dx0 in (-2, 0, 2)] for p in plants}
+    out = []
+    for f in range(BREEZE_FRAMES):
+        g = Grid(CW, CH)
+        for bx, by in plants:
+            g.dot(bx, by + 1, c(SHADE[0]))
+            g.dot(bx + 1, by + 1, c(SHADE[0]))
+            for dx0, h, lean in stems[(bx, by)]:
+                x0 = bx + dx0
+                pts = stem_px(x0, by - 1, h, lean, breeze(f, x0))
+                for px, py in pts[:h - 3]:
+                    g.dot(px, py, c(STEM[1]))
+                for r in range(h - 4, h + 1):
+                    px, py = pts[r]
+                    g.dot(px, py, c(LAVENDER[2]))
+                    if (h - r) % 2 == 1:
+                        g.dot(px - 1, py, c(LAVENDER[3]))
+                        g.dot(px + 1, py, c(LAVENDER[1]))
+                tx, ty = pts[h]
+                g.dot(tx, ty, c(LAVENDER[4]))
+                g.dot(tx, ty - 1, c(LAVENDER[3]))
+            for dx, dy, k in ((-2, 0, 0), (-1, 0, 1), (0, 0, 1), (1, 0, 1), (2, 0, 0), (-1, -1, 2), (0, -1, 1),
+                              (1, -1, 0), (0, -2, 2)):  # the leafy cushion at the base
+                g.dot(bx + dx, by + dy, c(LAV_LEAF[k]))
+        fern(g, f, 71, 80, [(-78, 9), (-50, 11), (-22, 12), (8, 12), (34, 11), (62, 9), (84, 7)])  # by the tent's door
+        out.append(g.px)
+    return np.array(out)
+
+
 # ---------------------------------------------------------------- the lantern
 LW, LH = 26, 42
 PIVOT = (13, 0)
@@ -517,6 +631,8 @@ def scene(W, H):
     rnd = random.Random(33)
     lcss, lsvg = frames_svg(lantern_frames(), "lf", LANTERN_STEP)
     ccss, csvg = frames_svg(camp_frames(), "cf", CAMP_STEP)
+    wcss, wsvg = frames_svg(wheat_frames(), "wf", BREEZE_STEP)
+    vcss, vsvg = frames_svg(lavender_frames(), "vf", BREEZE_STEP)
     fx, fy = FIRE_AT
     ecss, esvg = particles(rnd, "e", 7, (fx, fy - 10), 8, 38, (1.6, 2.6), 6,
                            [(35, dots([(0, 0, FIRE[5])])), (70, dots([(0, 0, FIRE[3])])), (95, dots([(0, 0, FIRE[1])]))])
@@ -527,14 +643,15 @@ def scene(W, H):
     tcss, tsvg = particles(rnd, "t", 3, (111, 56), 0, 14, (1.8, 2.6), 3,
                            [(35, dots([(0, 0, STEAM[1])])), (75, dots([(0, 0, STEAM[1]), (1, 0, STEAM[0]), (0, -1, STEAM[0])])),
                             (95, dots([(0, 0, STEAM[0]), (2, -1, STEAM[0])]))])
-    css = lcss + ccss + ecss + scss + tcss
+    css = lcss + ccss + wcss + vcss + ecss + scss + tcss
     s = PX
     lx = 30  # the lanterns' pivots, in from each top corner
     lift = -12  # cords shortened (their tops run off the card's edge) so the tassels clear the heading below
     lant = (f'<g transform="translate({lx - PIVOT[0] * s} {lift}) scale({s})">{lsvg}</g>'
             f'<g transform="translate({W - lx + PIVOT[0] * s} {lift}) scale(-{s} {s})">{lsvg}</g>')
     cx0, cy0 = W - 14 - CW * s, H - 8 - CH * s
-    camp = f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">{ssvg}{esvg}{csvg}{tsvg}</g>'  # tent on the right
+    camp = (f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">'  # mirrored: tent on the right
+            f'{wsvg}{ssvg}{esvg}{csvg}{vsvg}{tsvg}</g>')  # wheat behind the tent, lavender in front of it
     return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{lant}{camp}</g>'
 
 
