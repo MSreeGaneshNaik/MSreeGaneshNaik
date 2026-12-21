@@ -10,7 +10,7 @@ import mix
 import certs as C
 import yearbook as Y
 from mix import (mouse_fx, pin_icon, PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
-                 portrait, header, row, about, link_chip, ROW_W)
+                 portrait, header, row, about, link_chip)
 from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, ring, chip, arrow_ne, wrap_text)
 from boot import glitch_css, cursor
 
@@ -21,7 +21,7 @@ OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo ro
 REF = os.environ.get("ASSET_REF", "main")
 RAW = f"https://raw.githubusercontent.com/MSreeGaneshNaik/MSreeGaneshNaik/{REF}/assets/"
 MQ = "(max-width: 1011px)"
-P_PCT, R_PCT, C_PCT = "36.5%", "59.7%", "26%"
+P_PCT, C_PCT = "36.5%", "26%"
 CERT_PCT = "29.6%"  # three mini certificates and their 20px float padding fit down to the 563px column at 1012
 CERT_HEAD_PCT = "93.8%"  # the bar spans a row of three (3 x 29.6% + 40px) at 1280; a few px short at 1012
 CERTS_PAGE = LINKEDIN + "details/certifications/"
@@ -33,9 +33,22 @@ M_CERT_HEAD_GAP = 24
 # certificates' gutter, less the few px GitHub's line box already leaves under an inline image (LINE_GAP)
 LINE_GAP = 6  # px under an inline image in GitHub's 16px/1.5 paragraph, measured
 YB_HEAD_GAP, M_YB_HEAD_GAP = 40, 24
-# units above each desktop row, so the pinned column (a 44-unit bar and four 91-unit rows, ROW_W wide) ends level
-# with the 440x600 portrait
-ROW_GAP = (600 / 440 * float(P_PCT[:-1]) * ROW_W / float(R_PCT[:-1]) - 44) / 4 - 91
+# the desktop pinned column floats right, flush with the about card, beside the inline portrait; GitHub's 20px float
+# padding is the gap between them. It is drawn three times, each sized so that gap is exactly 20px at the narrowest
+# README column of a band of desktop widths (the column is c = min(viewport width - 449, 846) px); a browser shows
+# one set and the others shrink to slivers. Widest first, so no sliver lands beside the portrait.
+PINNED_SETS = [  # file suffix, width, narrowest column in its band, media queries that hide it
+    ("", "61.1%", 846, ["(max-width: 1294.98px)"]),
+    ("-1150", "60.6%", 701, ["(min-width: 1295px)", "(max-width: 1149.98px)"]),
+    ("-1012", "59.8%", 563, ["(min-width: 1150px)", MQ]),
+]
+ROW_GAP = 4.715  # units above each desktop row
+
+
+def pinned_w(pct):
+    """Units wide to draw the pinned column at pct of the README column, so it (a 44-unit bar and four 91-unit rows)
+    ends level with the 440x600 portrait."""
+    return round((44 + 4 * (91 + ROW_GAP)) * float(pct[:-1]) / (600 / 440 * float(P_PCT[:-1])), 2)
 
 
 def _vb(svg):
@@ -256,6 +269,12 @@ def pic(desk_src, mob_src, width, align, alt):
             f'<img{a} width="{width}" src="{RAW}{desk_src}" alt="{alt}"></picture>')
 
 
+def pic_hidden(src, hide, width, align, alt):
+    """A desktop image that shrinks to a sliver wherever one of the hide media queries matches."""
+    srcs = "".join(f'<source media="{q}" srcset="{RAW}none.svg">' for q in hide)
+    return f'<picture>{srcs}<img align="{align}" width="{width}" src="{RAW}{src}" alt="{alt}"></picture>'
+
+
 def readme():
     L = ["<!-- built from the Portrait section of https://msreeganesh.netlify.app -->",
          "<!-- desktop and phone: each piece is a <picture>; below 1012px the desktop pieces become a 1px sliver and the phone pieces appear -->",
@@ -269,10 +288,11 @@ def readme():
                                                                   f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
     # desktop: the pinned column floats right, flush with the about card's right edge (a right float's 20px padding
     # sits on its left, in the gutter), and the portrait is inline beside it, flush left with no padding
-    L.append(f'<a href="{GH}?tab=repositories">' + pic("header.svg", "none.svg", R_PCT, "right", "ls --pinned") + '</a>')
-    for i, p in enumerate(PINS):
-        L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic(f"{i + 1}-{p['key']}.svg", "none.svg", R_PCT, "right",
-                                                                  f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
+    for sfx, pct, _, hide in PINNED_SETS:
+        L.append(f'<a href="{GH}?tab=repositories">' + pic_hidden(f"header{sfx}.svg", hide, pct, "right", "ls --pinned") + '</a>')
+        for i, p in enumerate(PINS):
+            L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic_hidden(f"{i + 1}-{p['key']}{sfx}.svg", hide, pct, "right",
+                                                                             f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
     L.append(f'<a href="{SITE}">' + pic("portrait.svg", "none.svg", P_PCT, None, port_alt) + '</a><br>')
     # the about card starts the next line, one line gap under the portrait; the links follow it in the same paragraph
     L.append(f'<a href="{SITE}">' + pic("about.svg", "m-about.svg", "100%", None, f"A polymath. {esc(QUOTE)} {esc(BIO)}") + '</a>')
@@ -310,16 +330,21 @@ def check_fits(col=563):
         need = sum(pct(w) * col + 20 for w in widths)
         assert need <= col, f"{name}: {need:.0f}px of floats in a {col}px column"
     # the portrait is inline (no padding) beside the pinned column, which floats right with 20px of padding on its left
-    need = pct(P_PCT) * col + pct(R_PCT) * col + 20
-    assert need <= col, f"portrait and pinned: {need:.0f}px in a {col}px column"
+    widths = [pct(w) for _, w, _, _ in PINNED_SETS]
+    assert widths == sorted(widths, reverse=True), "pinned sets must run widest first"
+    for sfx, w, c, _ in PINNED_SETS:
+        need = pct(P_PCT) * c + pct(w) * c + 20
+        assert need <= c, f"portrait and pinned{sfx}: {need:.1f}px in a {c}px column"
 
 
 def main():
     check_fits()
     os.makedirs(f"{OUT}/assets", exist_ok=True)
-    files = {"portrait.svg": portrait(), "header.svg": header()}
-    for i, p in enumerate(PINS):
-        files[f"{i + 1}-{p['key']}.svg"] = pad_top(row(i, p), ROW_GAP)
+    files = {"portrait.svg": portrait()}
+    for sfx, w, _, _ in PINNED_SETS:
+        files[f"header{sfx}.svg"] = header(pinned_w(w))
+        for i, p in enumerate(PINS):
+            files[f"{i + 1}-{p['key']}{sfx}.svg"] = pad_top(row(i, p, pinned_w(w)), ROW_GAP)
     # desktop: no partition line around the about card; it starts a line under the portrait, so it sits one line gap
     # (6px) below the portrait and the pinned column, and the links sit one line gap below it
     files["about.svg"] = about()

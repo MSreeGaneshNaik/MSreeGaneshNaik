@@ -184,13 +184,14 @@ def portrait():
     return svg_doc(W, H, body, css, "M. Sree Ganesh, aka Mr.Robot: an engraved portrait in a round medallion", defs)
 
 
-# the desktop pinned column (its bar and rows) is drawn this many units wide; the README sets it at R_PCT of the column
+# the desktop pinned column (its bar and rows) is drawn this many units wide by default; PINNED_SETS in mobile.py
+# draws it wider for wider README columns, keeping the icons and the pointer as far from the right edge
 ROW_W = 512
 
 
 # ------------------------------------------------------------------ the header: ink line, the command types itself
-def header():
-    W, H = ROW_W, 44
+def header(W=ROW_W):
+    H = 44
     cw = 11 * DMW
     parts = [("msgn@github", RGREEN), (":", SOFT), ("~", PLASTER), ("$ ", SOFT)]
     cmd = "ls --pinned"
@@ -209,11 +210,12 @@ def header():
 
 
 # ------------------------------------------------------------------ a pinned repo: look 5's row in look 1's plaster
-def row(i, p):
+def row(i, p, W=ROW_W):
     """Reveal, once, done inside ~1s: the card opens left to right (clip, so corners stay round), the name resolves
     from letters into place, the description types itself; rows cascade 100ms apart. Reduced motion shows the end state."""
     import random as _r
-    W, H = ROW_W, 91
+    H = 91
+    dx = W - ROW_W  # the icon and the pointer keep their place from the right edge
     t0 = 0.12 + i * 0.10
     nx = 22
     cw = 11 * DMW
@@ -265,10 +267,12 @@ def row(i, p):
     lang_x = nx + len(name) * 22 * DMW + 12
     fx = ""
     if p.get("mouse"):
-        fcss, fx = mouse_fx(W, H, p["mouse"]["desk"], delay=t0 + 0.5)
+        way = tuple((w[0] + dx, w[1]) if isinstance(w, tuple) else w for w in p["mouse"]["desk"])
+        fcss, fx = mouse_fx(W, H, way, delay=t0 + 0.5)
         css.append(fcss)
     elif p.get("icon"):
-        fcss, fx = pin_icon(p["icon"], *p["icon_at"][0], delay=t0 + 0.88)
+        ix, iy = p["icon_at"][0]
+        fcss, fx = pin_icon(p["icon"], ix + dx, iy, delay=t0 + 0.88)
         css.append(fcss)
     body = (f'<g class="rv"><rect width="{W}" height="{H}" rx="12" fill="{PLASTER}"/>' + fx
             + names +
