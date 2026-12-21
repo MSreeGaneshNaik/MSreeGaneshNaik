@@ -1,6 +1,5 @@
 """Wrap a generated readme.md in GitHub-like markdown-body CSS so it renders as on github.com (local check and preview)."""
 import re, sys
-RAW = 'https://raw.githubusercontent.com/MSreeGaneshNaik/MSreeGaneshNaik/main/assets/'
 
 GH_WIDTHS = """<style>.page{padding:16px 0}.box{max-width:none;width:max-content;margin:0 auto;border:0}.hd{display:none}
 .markdown-body{padding:0;box-sizing:border-box}

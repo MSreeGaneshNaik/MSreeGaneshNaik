@@ -21,6 +21,7 @@ import math, random
 import numpy as np
 
 PX = 2  # card units per art pixel
+TICK = .0275  # the moving dots' shared clock: the fire steps every 4 ticks, each dot every 2, 3, 4 or 6
 INK = "#2A1C14"  # warm near-black outline
 SHADE = ["#D9D2C1", "#CBC3AF"]  # the plaster card stepped into shadow
 GLOW = ["#EEDDBD", "#F2D19C", "#F5C27E"]  # the plaster card in warm light, faint to strong
@@ -144,7 +145,7 @@ def noise(rnd, x, y, scale, period=None):
 CW, CH = 160, 90  # the camp's grid, art pixels
 FIRE_AT = (100, 80)  # centre of the fire's base on the ground
 APEX = (101, 37)  # the tripod's crown
-CAMP_FRAMES, CAMP_STEP = 8, .11
+CAMP_FRAMES, CAMP_STEP = 8, 4 * TICK  # .11 s, on the dots' clock
 # the tent: front apex, near and far front corners on the ground, and its back end (front moved up-left by DEPTH)
 DEPTH = (-26, -6)
 RF, FL, FR = (48, 26), (32, 75), (64, 75)
@@ -160,7 +161,6 @@ def camp_frames():
     stones = [(fx + 12.5 * math.cos(a), fy - 1 + 3.6 * math.sin(a), rnd.uniform(1.9, 2.6))
               for a in np.linspace(0, math.tau, 10, endpoint=False) + .2]
     embers_on_logs = [(rnd.randint(92, 108), rnd.randint(76, 80)) for _ in range(6)]
-    dapple_n = noise(random.Random(21), x * 1.4, y, 3.2)
     out = []
     for f in range(CAMP_FRAMES):
         ph = math.tau * f / CAMP_FRAMES
@@ -182,54 +182,7 @@ def camp_frames():
         # ash ring under the stones
         g.put((((x - fx) / 14) ** 2 + ((y - fy + .5) / 4.2) ** 2 < 1) & (bay < 0), c(SHADE[0]))
 
-        # --- the tent
-        side = poly(x, y, [BL, RB, RF, FL])
-        front = poly(x, y, [RF, FL, FR])
-        gust = f in (2, 3)  # the tied-back flap lifts a pixel in the wind
-        door = poly(x, y, [(48, 34), (41.5, 75), (55.5 + gust, 75)])
-        # side panel coordinates: a from back to front, b from the ground hem up to the ridge
-        e1 = np.array([FL[0] - BL[0], FL[1] - BL[1]], float)
-        e2 = np.array([RB[0] - BL[0], RB[1] - BL[1]], float)
-        det = e1[0] * e2[1] - e1[1] * e2[0]
-        rx_, ry_ = x - BL[0], y - BL[1]
-        a = (rx_ * e2[1] - ry_ * e2[0]) / det
-        b = (e1[0] * ry_ - e1[1] * rx_) / det
-        v = .5 + .4 * b - .25 * (1 - b) ** 4 - .05 * a
-        seam = (np.abs(a - 1 / 3) < .022) | (np.abs(a - 2 / 3) < .022)
-        v = np.where(seam & (b > .04), v - .2, v)
-        v = np.where(b < .045, v - .25, v)  # the bottom hem
-        g.put(side, ramp(CANVAS, v, bay, .22))
-        # front: in the daylight's lee, warmed on its fire side
-        v = .34 + .16 * (1 - (y - RF[1]) / 49) + .08 * (x > 48)
-        g.put(front, ramp(CANVAS, v, bay, .22))
-        dapple = (dapple_n > .15) & (y < 46 - 8 * dapple_n) & (side | front)  # the wisteria's shade on the roof
-        for k in range(1, len(CANVAS)):
-            g.put(dapple & (g.px == c(CANVAS[k])), c(CANVAS[k - 1]))
-        edge_d = (FR[0] - x) - (FR[1] - y) * (FR[0] - RF[0]) / (FR[1] - RF[1])  # pixels in from the fire-side edge
-        warm = front & (edge_d < 3.2 * lit + .5 * bay) & (y > 40)
-        g.put(warm, c(CANVAS_WARM[0]))
-        g.put(warm & (edge_d < 1.6 * lit) & (y > 52), c(CANVAS_WARM[1]))
-        # the doorway: dark inside, firelight on the floor, a rolled bedroll, the front pole
-        g.put(door, c(INSIDE[0]))
-        g.put(door & (y > 66) & (x > 47 - lit), c(INSIDE[1]))
-        bed = ((x - 46.5) / 4.6) ** 2 + ((y - 72.2) / 2.1) ** 2 < 1
-        g.put(bed & door, c(BEDROLL[0]))
-        g.put(bed & door & (y < 71.6), c(BEDROLL[1]))
-        for j in range(34, 69):
-            g.dot(47, j, c(WOOD[3] if j < 40 else WOOD[2]))
-        # the flaps tied back along the doorway: a rolled fold of lighter canvas, a rope tie halfway down
-        fold = ring(door) & front & ~ring(front | side)
-        g.put(fold & (x < 48), c(CANVAS[3]))
-        g.put(fold & (x >= 48), c(CANVAS_WARM[1] if lit > 1 else CANVAS[2]))
-        for i in (43, 44, 52, 53 + gust):
-            g.dot(i, 58, c(ROPE[0]))
-        # edges: the ridge seam between side and front, then an outline round the whole tent
-        for p in line(RF, FL):
-            g.dot(*p, c(CANVAS[0]))
-        g.put(ring(side | front), c(INK))
-        # ridge pole ends and the guy ropes to their stakes
-        for p in ((48, 24), (48, 25), (RB[0], RB[1] - 1), (RB[0] - 1, RB[1] - 2)):
-            g.dot(*p, c(WOOD[3]))
+        # --- the tent is drawn at twice the resolution by tent_frames(); here only its guy ropes and stakes
         for a_, b_ in ((RF, (67, 80)), (RB, (2, 60))):
             for p in line((a_[0] + (1 if a_ is RF else -1), a_[1] + 1), b_)[1:]:
                 g.dot(*p, c(ROPE[1]))
@@ -239,7 +192,7 @@ def camp_frames():
             g.dot(int(sx), int(sy), c(WOOD[1]))
 
         # --- the barrels, standing to the right of the fire
-        def barrel(cx, base, w, h, lid=True):
+        def barrel(cx, base, w, h):
             t = (y - (base - h)) / h
             hw = w / 2 * (.84 + .16 * np.sin(math.pi * np.clip(t, 0, 1)))
             u = (x - cx) / hw
@@ -257,17 +210,16 @@ def camp_frames():
             fire_side = body & (u < -.35) & ((-u - .35) * lit * (1.25 - abs(cx - fx) / 70) + .03 * bay > .32)
             g.put(fire_side & ~hoop, c(WOOD_WARM[0]))
             g.put(fire_side & hoop, c(IRON_WARM[0]))
-            if lid:
-                lid_m = ((x - cx) / (hw * .98)) ** 2 + ((y - (base - h)) / 2.4) ** 2 < 1
-                g.put(lid_m, c(WOOD[4]))
-                g.put(lid_m & (np.abs(x - cx) < 1), c(WOOD[3]))  # a plank seam
-                g.put(lid_m & ring(~lid_m), c(WOOD[2]))
-                g.put(lid_m & (y < base - h - 1) & (x < cx - 1), c(WOOD[5]))
-            g.put(ring(body | (lid and lid_m)), c(INK))
+            lid_m = ((x - cx) / (hw * .98)) ** 2 + ((y - (base - h)) / 2.4) ** 2 < 1
+            g.put(lid_m, c(WOOD[4]))
+            g.put(lid_m & (np.abs(x - cx) < 1), c(WOOD[3]))  # a plank seam
+            g.put(lid_m & ring(~lid_m), c(WOOD[2]))
+            g.put(lid_m & (y < base - h - 1) & (x < cx - 1), c(WOOD[5]))
+            g.put(ring(body | lid_m), c(INK))
             return body
 
         barrel(141, 74, 14, 22)
-        front_b = barrel(131, 81, 15, 21)
+        barrel(131, 81, 15, 21)
         g.dot(127, 70, c(INK))  # the bung
         # a keg lying on its side at the front, chocked with a stone
         t = (x - 141) / 17
@@ -379,6 +331,98 @@ def camp_frames():
             for (dx, dy), k in (((0, 0), 1), ((-1, 0), 0), ((1, 0), 0), ((0, -1), 2), ((-1, -1), 1), ((1, -2), 1)):
                 if g.px[ty + dy, tx + dx] < 0 or g.px[ty + dy, tx + dx] in (c(SHADE[0]), c(SHADE[1]), c(GLOW[0])):
                     g.dot(tx + dx, ty + dy, c(GRASS[k]))
+        out.append(g.px)
+    return np.array(out)
+
+
+# ---------------------------------------------------------------- the tent, at twice the resolution
+TENT_AT, TENT_W, TENT_H = (0, 12), 140, 136  # its grid's corner in camp pixels; size in half-pixels
+CANVAS8 = ["#4F4430", "#625639", "#776A47", "#8B7E55", "#9E9163", "#B1A472", "#C4B784", "#D8CC9C"]
+WARM3 = ["#B47A45", "#C98B4E", "#E8AE6A"]
+
+
+def tent_frames():
+    """The canvas tent drawn in half-size pixels for finer detail, in the scene's light and palette: an eight-tone
+    canvas billowing between stitched seams, a lit ridge, a hem with grommets; the doorway with its flaps rolled and
+    tied back, a dark interior, a striped bedroll and the front pole; the wisteria's dappled shade on the roof and the
+    fire's light flickering up the near edge. Its outline is two half-pixels, as heavy as every other outline."""
+    g0 = Grid(TENT_W, TENT_H)
+    x, y, bay = TENT_AT[0] + g0.x / 2, TENT_AT[1] + g0.y / 2, g0.bay  # camp coordinates of each half-pixel
+    side = poly(x, y, [BL, RB, RF, FL])
+    front = poly(x, y, [RF, FL, FR])
+    e1 = np.array([FL[0] - BL[0], FL[1] - BL[1]], float)
+    e2 = np.array([RB[0] - BL[0], RB[1] - BL[1]], float)
+    det = e1[0] * e2[1] - e1[1] * e2[0]
+    a = ((x - BL[0]) * e2[1] - (y - BL[1]) * e2[0]) / det  # back (0) to front (1)
+    b = (e1[0] * (y - BL[1]) - e1[1] * (x - BL[0])) / det  # hem (0) to ridge (1)
+    q = (a * 3) % 1  # across each of the three canvas panels
+    dapple_n = noise(random.Random(21), x * 1.4, y, 3.2)
+    out = []
+    for f in range(CAMP_FRAMES):
+        ph = math.tau * f / CAMP_FRAMES
+        lit = 1 + .22 * math.sin(ph * 2) + .12 * math.sin(ph * 3 + 1)  # the fire's brightness, as in camp_frames
+        gust = f in (2, 3)
+        g = Grid(TENT_W, TENT_H)
+        # the side panel: lit toward the ridge, billowing between seams, a fold of shade beside each seam
+        v = .5 + .36 * b - .25 * (1 - b) ** 4 - .05 * a + .07 * np.sin(math.pi * q) - .1 * np.clip(1 - q / .1, 0, 1)
+        v = np.where(b > .975, v + .14, v)  # the ridge catches the light
+        v = np.where(b < .035, v - .28, v)  # the hem
+        seam = (np.abs(a - 1 / 3) < .011) | (np.abs(a - 2 / 3) < .011)
+        v = np.where(seam & (b > .035) & (b < .975), v - .2, v)
+        v = np.where((dapple_n > .15) & (y < 46 - 8 * dapple_n), v - .14, v)  # the wisteria's shade
+        g.put(side, ramp(CANVAS8, v, bay, .2))
+        stitch = seam & (np.floor(g0.y) % 3 == 0) & (b > .05) & (b < .96)
+        g.put(side & stitch, c(CANVAS8[6]))
+        for t in (.03, .34, .66, .97):  # grommets along the hem
+            gx, gy = BL[0] + t * e1[0] + .012 * e2[0], BL[1] + t * e1[1] + .012 * e2[1] + .6
+            gm = (np.abs(x - gx) < .55) & (np.abs(y - gy) < .55)
+            g.put(gm & side, c(IRON[2]))
+        # the front: in the daylight's lee, warmed by the fire along its near edge
+        v = .34 + .14 * (1 - (y - RF[1]) / 49) + .06 * (x > 48)
+        v = np.where((dapple_n > .15) & (y < 46 - 8 * dapple_n), v - .12, v)
+        g.put(front, ramp(CANVAS8, v, bay, .2))
+        edge_d = (FR[0] - x) - (FR[1] - y) * (FR[0] - RF[0]) / (FR[1] - RF[1])
+        heat = np.clip(1 - edge_d / (3.6 * lit), 0, 1) * (y > 40)
+        g.put(front & (heat + .25 * bay > .35), c(WARM3[0]))
+        g.put(front & (heat + .25 * bay > .62), c(WARM3[1]))
+        g.put(front & (heat + .25 * bay > .86) & (y > 52), c(WARM3[2]))
+        g.put(front & (np.abs(edge_d - .25) < .3) & (y > 30), c(CANVAS8[2]))  # the hem of the front edge
+        # the doorway: dark and deeper toward the peak, firelight on the floor, a striped bedroll, the front pole
+        door = poly(x, y, [(48, 34), (41.5, 75), (55.5 + gust, 75)])
+        g.put(door, ramp(INSIDE + ["#5E3F2A"], .15 + .35 * np.clip((y - 40) / 35, 0, 1), bay, .15))
+        g.put(door & (y > 66) & (x > 47.5 - lit), c(INSIDE[1]))
+        bed = ((x - 46.5) / 4.6) ** 2 + ((y - 72.2) / 2.1) ** 2 < 1
+        g.put(bed & door, c(BEDROLL[0]))
+        g.put(bed & door & (y < 71.7), c(BEDROLL[1]))
+        g.put(bed & door & (np.abs(x - 45) < .5), c("#C8A07A"))  # a stripe round the roll
+        g.put(bed & door & (np.abs(x - 49) < .5), c("#C8A07A"))
+        pole = door & (x > 46.9) & (x < 48) & (y > 34) & (y < 69)
+        g.put(pole, c(WOOD[3]))
+        g.put(pole & (x < 47.4), c(WOOD[4]))
+        # the flaps rolled back along the doorway: cylinders of canvas, lit on top, tied with rope halfway down
+        dd = np.zeros(x.shape)
+        for (x0, y0), (x1, y1) in (((48, 34), (41.5, 75)), ((48, 34), (55.5 + gust, 75))):
+            d_, _ = seg(x, y, (x0, y0), (x1, y1))
+            dd = np.where(d_ < 1.5, d_, dd)
+            roll = front & ~door & (d_ < 1.5)
+            g.put(roll, c(CANVAS8[4]))
+            g.put(roll & (d_ < .6), c(CANVAS8[6] if x0 >= x1 else (WARM3[2] if lit > 1 else CANVAS8[5])))
+            g.put(roll & (d_ > 1.1), c(CANVAS8[2]))
+        for tx in (43.6, 52.6 + gust / 2):
+            tie = front & (np.abs(y - 58) < .6) & (np.abs(x - tx) < 1.6)
+            g.put(tie, c(ROPE[0]))
+            g.put(tie & (y < 58), c(ROPE[1]))
+        # the seam between side and front, the ridge pole's ends, then the outline round the whole tent
+        d_, _ = seg(x, y, RF, FL)
+        g.put((side | front) & (d_ < .35), c(CANVAS8[1]))
+        body = side | front
+        for (px, py), (qx, qy) in ((RF, (RF[0], RF[1] - 2.4)), (RB, (RB[0] - .8, RB[1] - 2.2))):
+            d_, _ = seg(x, y, (px, py), (qx, qy))
+            g.put(d_ < .55, c(WOOD[3]))
+            g.put((d_ < .55) & (x < (px + qx) / 2), c(WOOD[4]))
+            body = body | (d_ < .55)
+        o1 = ring(body)
+        g.put(o1 | ring(body | o1), c(INK))
         out.append(g.px)
     return np.array(out)
 
@@ -533,7 +577,7 @@ def lavender_frames():
 
 # ---------------------------------------------------------------- the wisteria the tent stands under
 TREE_AT = (-2, -52)  # the tree's grid origin in camp pixels: its crown rises above the camp's own grid
-TW, TH = 108, 126
+TW, TH = 108, 77  # the grid stops at camp row 25: below it every tree pixel is behind the tent, so none is stored
 WBARK = ["#2B221C", "#45372D", "#64513F", "#857059", "#A8927A"]
 WLEAF = ["#23401F", "#335E2A", "#4A7F35", "#679F43", "#8EC05A"]
 BLOOM = ["#3E2A68", "#5C4192", "#7E62BC", "#A68CDB", "#CDBDF0", "#EDE6FB"]
@@ -547,7 +591,6 @@ TREE_LIMBS = [((41, 72), (40, 40), (44, 6), 8, 5),  # the trunk
               ((45, 8), (60, 2), (74, -6), 3.2, 1.6),
               ((34, -10), (28, -20), (26, -28), 2, 1.2),  # twigs
               ((58, -20), (66, -26), (70, -30), 1.8, 1)]
-TREE_ROOTS = []  # hidden behind the tent
 # the crown: masses of foliage at different heights and depths (centre, radii, depth); top ones sit behind
 CROWN = [((56, -30), (16, 11), 0), ((40, -35), (14, 9), 0), ((24, -28), (14, 9), 1), ((36, -17), (22, 12), 2),
          ((15, -8), (13, 8), 3), ((72, -12), (14, 10), 3), ((62, -14), (12, 8), 4), ((46, -6), (14, 8), 5)]
@@ -575,7 +618,7 @@ def wisteria_frames():
     inside_any = np.zeros(x.shape, bool)
     ring_any = np.zeros(x.shape, bool)
     grain = noise(random.Random(31), x * .5, y * 1.4, 2.2)
-    for k, (a, b, cc, w0, w1) in enumerate(TREE_ROOTS + TREE_LIMBS):
+    for k, (a, b, cc, w0, w1) in enumerate(TREE_LIMBS):
         px, py, ts = curve(a, b, cc)
         d = np.full(x.shape, 1e9)
         kk = np.zeros(x.shape, int)
@@ -768,34 +811,44 @@ def clouds_svg(rnd):
 
 
 # ---------------------------------------------------------------- particles: embers, smoke, steam
+DOT_TICKS = (2, 3, 4, 6)  # all of them land on even ticks or every third, so the card is redrawn on few moments
+
+
 def particles(rnd, kind, n, start, spread, rise, dur, drift, stages):
-    """n particles of one kind rising `rise` pixels a pixel per step from around `start`, drifting downwind in
-    pixel steps; each changes colour (and size) through `stages`, then is gone. Keyframes are shared per kind."""
-    css = (f"@keyframes {kind}y{{0%{{transform:translateY(0);animation-timing-function:steps({abs(rise)},end)}}"
-           f"100%{{transform:translateY({-rise}px)}}}}")  # a negative rise falls
-    for v in range(3):  # three drift paths per kind, a pixel at a time
+    """n particles of one kind rising `rise` pixels (falling if negative) a pixel per step from around `start`,
+    drifting downwind in pixel steps; each changes colour (and size) through `stages`, then is gone. Every step,
+    drift and colour change lands on a tick of one shared clock: dots stepping on their own random beats made the
+    browser redraw the whole card almost every screen frame. Keyframes are shared per kind."""
+    steps = abs(rise)
+    css = (f"@keyframes {kind}y{{0%{{transform:translateY(0);animation-timing-function:steps({steps},end)}}"
+           f"100%{{transform:translateY({-rise}px)}}}}")
+    for v in range(3):  # three drift paths per kind, sampled on the dot's own steps
         pts, last, amp, wav = [], None, rnd.uniform(.8, 2.2), rnd.uniform(1, 2)
-        for s in range(101):
-            u = s / 100
+        for i in range(steps + 1):
+            u = i / steps
             xv = round(drift * u ** 1.3 + amp * math.sin(math.tau * wav * u + v))
             if xv != last:
                 pts.append((u * 100, xv))
                 last = xv
-        css += f"@keyframes {kind}x{v}{{" + "".join(f"{p:.0f}%{{transform:translateX({xv}px)}}" for p, xv in pts) + "}"
-    ends = [e for e, _ in stages]
-    for k, (e, _) in enumerate(stages):
+        css += f"@keyframes {kind}x{v}{{" + "".join(f"{p:.3f}%{{transform:translateX({xv}px)}}" for p, xv in pts) + "}"
+    ends = [round(e / 100 * steps) / steps * 100 for e, _ in stages]  # colour changes on step boundaries too
+    for k, e in enumerate(ends):
         s0 = ends[k - 1] if k else 0
-        css += (f"@keyframes {kind}s{k}{{0%{{opacity:{1 if s0 == 0 else 0}}}" + (f"{s0}%{{opacity:1}}" if s0 else "")
-                + f"{e}%{{opacity:0}}100%{{opacity:0}}}}"
-                f".{kind}s{k}{{animation:{kind}s{k} 1s step-end infinite;animation-duration:inherit;animation-delay:inherit}}")
+        css += (f"@keyframes {kind}s{k}{{0%{{opacity:{1 if s0 == 0 else 0}}}" + (f"{s0:.3f}%{{opacity:1}}" if s0 else "")
+                + f"{e:.3f}%{{opacity:0}}100%{{opacity:0}}}}"
+                # hidden unless animating: with reduced motion no dot freezes in mid-air
+                f".{kind}s{k}{{opacity:0;animation:{kind}s{k} 1s step-end infinite;animation-duration:inherit;"
+                f"animation-delay:inherit}}")
     svg = ""
     for i in range(n):
-        d = rnd.uniform(*dur)
-        dl = f"-{rnd.uniform(0, d):.2f}s"
+        d0 = rnd.uniform(*dur)  # the dot's natural pace; its step is the nearest whole number of ticks
+        step = min(DOT_TICKS, key=lambda t: abs(t * TICK * steps - d0)) * TICK
+        d = steps * step
+        dl = f"-{(int(rnd.uniform(0, d0) / step) % steps) * step:.4f}s"
         sx, sy = start[0] + rnd.randint(-spread, spread), start[1] + rnd.randint(-1, 1)
         kids = "".join(f'<g class="{kind}s{k}">{shape}</g>' for k, (_, shape) in enumerate(stages))
-        svg += (f'<g transform="translate({sx} {sy})"><g style="animation:{kind}y {d:.2f}s {dl} infinite">'
-                f'<g style="animation:{kind}x{rnd.randrange(3)} {d:.2f}s step-end {dl} infinite">{kids}</g></g></g>')
+        svg += (f'<g transform="translate({sx} {sy})"><g style="animation:{kind}y {d:.4f}s {dl} infinite">'
+                f'<g style="animation:{kind}x{rnd.randrange(3)} {d:.4f}s step-end {dl} infinite">{kids}</g></g></g>')
     return css, svg
 
 
@@ -842,6 +895,8 @@ def frames_svg(stack, name, step):
     svg = runs(present, common)
     for k in range(F):
         diff = (stack[k] >= 0) & ~(present & (stack[k] == common))
+        shown = np.where(diff, stack[k], np.where(present, common, -1))  # what frame k shows: its changes over the base
+        assert (shown == stack[k]).all(), f"frame {k} of {name} would not rebuild"
         svg += f'<g class="{name}{" {}0".format(name) if k == 0 else ""}" style="animation-delay:-{((F - k) % F) * step:.2f}s">{runs(diff, stack[k])}</g>'
     css = (f"@keyframes {name}{{0%{{opacity:1}}{100 / F:.3f}%{{opacity:0}}100%{{opacity:0}}}}"
            f".{name}{{opacity:0;animation:{name} {F * step:.2f}s step-end infinite}}.{name}0{{opacity:1}}")
@@ -856,6 +911,7 @@ def scene(W, H):
     wcss, wsvg = frames_svg(wheat_frames(), "wf", BREEZE_STEP)
     vcss, vsvg = frames_svg(lavender_frames(), "vf", BREEZE_STEP)
     tcss_, tsvg_ = frames_svg(wisteria_frames(), "tf", BREEZE_STEP)
+    ncss, nsvg = frames_svg(tent_frames(), "nf", CAMP_STEP)
     fx, fy = FIRE_AT
     ecss, esvg = particles(rnd, "e", 7, (fx, fy - 10), 8, 38, (1.6, 2.6), 6,
                            [(35, dots([(0, 0, FIRE[5])])), (70, dots([(0, 0, FIRE[3])])), (95, dots([(0, 0, FIRE[1])]))])
@@ -869,7 +925,7 @@ def scene(W, H):
     kcss, ksvg = clouds_svg(rnd)
     pcss, psvg = particles(rnd, "w", 5, (44, 4), 30, -48, (5.5, 8), 14,  # wisteria petals drifting down
                            [(55, dots([(0, 0, BLOOM[4])])), (85, dots([(0, 0, BLOOM[3])])), (97, dots([(0, 0, BLOOM[2])]))])
-    css = kcss + lcss + ccss + wcss + vcss + tcss_ + ecss + scss + tcss + pcss
+    css = kcss + lcss + ccss + ncss + wcss + vcss + tcss_ + ecss + scss + tcss + pcss
     s = PX
     lx = 30  # the lanterns' pivots, in from each top corner
     lift = -12  # cords shortened (their tops run off the card's edge) so the tassels clear the heading below
@@ -878,7 +934,9 @@ def scene(W, H):
     cx0, cy0 = W - 28 - CW * s, H - 8 - CH * s  # 28 in from the right: the text's left margin
     camp = (f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">'  # mirrored: tent on the right
             f'<g transform="translate({TREE_AT[0]} {TREE_AT[1]})">{tsvg_}</g>'  # the wisteria, in the background
-            f'{wsvg}{ssvg}{esvg}{csvg}{vsvg}{tsvg}{psvg}</g>')  # wheat behind the tent, lavender in front of it
+            f'{wsvg}{ssvg}{esvg}{csvg}'
+            f'<g transform="translate({TENT_AT[0]} {TENT_AT[1]}) scale(.5)">{nsvg}</g>'  # the tent, in half-size pixels
+            f'{vsvg}{tsvg}{psvg}</g>')  # wheat behind the tent, lavender in front of it
     return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{ksvg}{lant}{camp}</g>'
 
 
