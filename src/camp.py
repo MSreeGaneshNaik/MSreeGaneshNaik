@@ -532,26 +532,25 @@ def lavender_frames():
 
 
 # ---------------------------------------------------------------- the wisteria the tent stands under
-TREE_AT = (-2, -40)  # the tree's grid origin in camp pixels: its crown rises above the camp's own grid
+TREE_AT = (-2, -52)  # the tree's grid origin in camp pixels: its crown rises above the camp's own grid
 TW, TH = 108, 126
 WBARK = ["#2B221C", "#45372D", "#64513F", "#857059", "#A8927A"]
 WLEAF = ["#23401F", "#335E2A", "#4A7F35", "#679F43", "#8EC05A"]
 BLOOM = ["#3E2A68", "#5C4192", "#7E62BC", "#A68CDB", "#CDBDF0", "#EDE6FB"]
 LIGHT = np.array([-.55, -.72, .42]) / np.linalg.norm([-.55, -.72, .42])  # the camp's daylight, in camp coordinates
-TRUNK_BASE = (75, 80)
-# the trunk and limbs as tapering curves (start, bend, end, width at start, width at end), in camp pixels
-TREE_LIMBS = [((75, 82), (73, 54), (61, 28), 9, 5),  # the trunk, leaning over the tent
-              ((61, 29), (50, 12), (34, 0), 4.2, 2),  # into the middle of the crown
-              ((61, 30), (38, 22), (14, 10), 3.4, 1.6),  # long and low, over the tent's far end
-              ((61, 28), (64, 8), (60, -16), 3.4, 2),  # up into the top
-              ((62, 30), (76, 22), (84, 6), 3, 1.6),  # out toward the fire
-              ((37, 2), (28, -8), (24, -16), 2, 1.2),  # twigs
-              ((47, 10), (46, 14), (50, 12), 1.6, 1)]
-TREE_ROOTS = [((74, 76), (68, 81), (64, 83), 4, 1.2), ((77, 76), (81, 80), (84, 82), 3.6, 1.2),
-              ((75, 78), (74, 82), (71, 84), 3, 1)]
+# the trunk and limbs as tapering curves (start, bend, end, width at start, width at end), in camp pixels. The tree
+# stands behind the tent: its foot is hidden by the canvas and the trunk shows above the ridge
+TREE_LIMBS = [((41, 72), (40, 40), (44, 6), 8, 5),  # the trunk
+              ((44, 8), (34, 0), (20, -8), 3.8, 1.8),
+              ((44, 6), (38, -8), (34, -22), 3.4, 1.8),
+              ((45, 6), (52, -8), (58, -24), 3.4, 1.8),
+              ((45, 8), (60, 2), (74, -6), 3.2, 1.6),
+              ((34, -10), (28, -20), (26, -28), 2, 1.2),  # twigs
+              ((58, -20), (66, -26), (70, -30), 1.8, 1)]
+TREE_ROOTS = []  # hidden behind the tent
 # the crown: masses of foliage at different heights and depths (centre, radii, depth); top ones sit behind
-CROWN = [((60, -17), (17, 12), 0), ((42, -22), (14, 9), 0), ((24, -16), (14, 9), 1), ((34, -4), (22, 12), 2),
-         ((12, 6), (14, 9), 3), ((80, 1), (15, 10), 3), ((68, -2), (12, 8), 4), ((50, 8), (14, 8), 5)]
+CROWN = [((56, -30), (16, 11), 0), ((40, -35), (14, 9), 0), ((24, -28), (14, 9), 1), ((36, -17), (22, 12), 2),
+         ((15, -8), (13, 8), 3), ((72, -12), (14, 10), 3), ((62, -14), (12, 8), 4), ((46, -6), (14, 8), 5)]
 
 
 def curve(a, b, cc, n=24):
@@ -561,8 +560,8 @@ def curve(a, b, cc, n=24):
 
 
 def wisteria_frames():
-    """A wisteria in bloom standing between the fire and the tent and leaning over it: one thick trunk on flared
-    roots, forking into limbs that fan out under an irregular crown of foliage masses at different heights. Each mass
+    """A wisteria in bloom standing behind the tent and spreading over it: one thick trunk rising from behind the
+    canvas, forking into limbs that fan out under an irregular crown of foliage masses at different heights. Each mass
     is shaded as one lit volume, bumpy with leaf clumps at its edge, green on top and purple with blossom underneath;
     racemes hang from each mass in bunches, longest in the middle, and sway in the breeze."""
     rnd = random.Random(9)
@@ -588,12 +587,10 @@ def wisteria_frames():
         tl = np.hypot(tx, ty)
         ox, oy = -ty[kk] / tl[kk], tx[kk] / tl[kk]
         hw = (w0 + (w1 - w0) * ts[kk]) / 2
-        if k == len(TREE_ROOTS):  # the trunk flares into its roots near the ground
-            hw = hw + np.clip((y - 70) / 12, 0, 1) ** 2 * 2.5
         sgn = ((x - px[kk]) * ox + (y - py[kk]) * oy) / hw
         inside = d < hw
         lam = np.clip(-np.sign(ox * L2[0] + oy * L2[1]) * -sgn * .7 + .45, 0, 1)
-        v = .1 + .7 * lam + .12 * grain - .25 * np.clip((y - 74) / 8, 0, 1)
+        v = .1 + .7 * lam + .12 * grain
         wood = np.where(inside & ~inside_any, ramp(WBARK, v, bay, .35), wood)
         shadow_side = (np.sign(sgn) * (ox * L2[0] + oy * L2[1])) > -.2
         ring_any |= (d >= hw) & (d < hw + 1) & shadow_side
@@ -869,7 +866,7 @@ def scene(W, H):
                            [(35, dots([(0, 0, STEAM[1])])), (75, dots([(0, 0, STEAM[1]), (1, 0, STEAM[0]), (0, -1, STEAM[0])])),
                             (95, dots([(0, 0, STEAM[0]), (2, -1, STEAM[0])]))])
     kcss, ksvg = clouds_svg(rnd)
-    pcss, psvg = particles(rnd, "w", 5, (46, 12), 30, -46, (5.5, 8), 14,  # wisteria petals drifting down
+    pcss, psvg = particles(rnd, "w", 5, (44, 4), 30, -48, (5.5, 8), 14,  # wisteria petals drifting down
                            [(55, dots([(0, 0, BLOOM[4])])), (85, dots([(0, 0, BLOOM[3])])), (97, dots([(0, 0, BLOOM[2])]))])
     css = kcss + lcss + ccss + wcss + vcss + tcss_ + ecss + scss + tcss + pcss
     s = PX
@@ -879,7 +876,7 @@ def scene(W, H):
             f'<g transform="translate({W - lx + PIVOT[0] * s} {lift}) scale(-{s} {s})">{lsvg}</g>')
     cx0, cy0 = W - 28 - CW * s, H - 8 - CH * s  # 28 in from the right: the text's left margin
     camp = (f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">'  # mirrored: tent on the right
-            f'<g transform="translate({TREE_AT[0]} {TREE_AT[1]})">{tsvg_}</g>'  # the wisteria, furthest back
+            f'<g transform="translate({TREE_AT[0]} {TREE_AT[1]})">{tsvg_}</g>'  # the wisteria, in the background
             f'{wsvg}{ssvg}{esvg}{csvg}{vsvg}{tsvg}{psvg}</g>')  # wheat behind the tent, lavender in front of it
     return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{ksvg}{lant}{camp}</g>'
 
