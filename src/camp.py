@@ -1,0 +1,543 @@
+"""Two paper lanterns in the about card's top corners and a small camp in its bottom right: pixel art drawn as vector
+squares, so it stays crisp at any zoom.
+
+The camp is laid out as one scene on one ground line, at one scale (about 30 art pixels to a metre): the canvas tent
+at the back right with its door facing the fire; the fire in a stone ring in front of it, a tripod standing over it and
+the kettle hanging on its chain right under the tripod's crown; the supply barrels to the left, clear of the flames.
+Daylight comes from the upper right and shapes everything; the fire adds a flickering warm light to whatever faces it,
+and shadows fall away from it. (The camp is drawn with the tent on the left and mirrored into place, so the code's
+left/right read reversed on the card.)
+
+Motion is stepped like a sprite: the flames cycle, firelight flickers on the tent, kettle, legs and barrels, the
+tent's tied-back flap lifts a pixel in gusts, embers and smoke rise and steam leaves the spout a pixel at a time; the
+lanterns swing on their cords, glow brighter and dimmer, and their tassels trail the swing. Frames are stored as one
+base layer of pixels that never change plus, per frame, only the pixels that differ. Seeded, so the same source gives
+the same bytes. Reduced motion shows frame 0, still.
+"""
+import math, random
+import numpy as np
+
+PX = 2  # card units per art pixel
+INK = "#2A1C14"  # warm near-black outline
+SHADE = ["#D9D2C1", "#CBC3AF"]  # the plaster card stepped into shadow
+GLOW = ["#EEDDBD", "#F2D19C", "#F5C27E"]  # the plaster card in warm light, faint to strong
+CANVAS = ["#5D5138", "#7D704E", "#9E9068", "#BCAE82", "#D6C99C"]
+CANVAS_WARM = ["#C98B4E", "#E8AE6A"]
+WOOD = ["#2E1A10", "#4B2D1B", "#6C4429", "#8E5E39", "#B07C4D", "#CB9A66"]
+WOOD_WARM = ["#C4703A", "#E4924C"]
+IRON = ["#1C1B20", "#2F2E36", "#47464F", "#686771", "#9796A0"]
+IRON_WARM = ["#A2441F", "#E07A30"]
+STONE = ["#4E4840", "#6E675B", "#8F877A", "#B2AA9A"]
+FIRE = ["#6A120A", "#B3240E", "#E6511A", "#FA9420", "#FFD24E", "#FFF3C2"]
+ROPE = ["#6E5536", "#A2865C"]
+GRASS = ["#2E5A2A", "#4E8A3C", "#7DB352"]
+BEDROLL = ["#6E2A20", "#9E4536"]
+INSIDE = ["#2B201A", "#4E3424"]
+SMOKE = ["#8F8A80", "#ABA69B", "#C4BFB4"]
+STEAM = ["#F7F4EC", "#FFFFFF"]
+PAPER = ["#4F0E0C", "#7E1512", "#AE2116", "#D63A1C", "#EE5E24", "#F98A34", "#FFB54E", "#FFDB86"]
+GOLD = ["#8C5E1C", "#D2A040", "#F3D27A"]
+TASSEL = ["#7A1410", "#B8261A"]
+
+PAL = []
+
+
+def c(hexcol):
+    """Palette index of a colour (the palette grows as colours are first used, in a fixed order)."""
+    if hexcol not in PAL:
+        PAL.append(hexcol)
+    return PAL.index(hexcol)
+
+
+BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + .5) / 16 - .5
+
+
+class Grid:
+    def __init__(g, W, H):
+        g.W, g.H = W, H
+        J, I = np.mgrid[0:H, 0:W]
+        g.x, g.y = I + .5, J + .5
+        g.bay = BAYER[J % 4, I % 4]
+        g.px = np.full((H, W), -1)
+
+    def put(g, mask, col):
+        g.px = np.where(mask, col, g.px)
+
+    def dot(g, i, j, col):
+        if 0 <= j < g.H and 0 <= i < g.W:
+            g.px[j, i] = col
+
+
+def ramp(colors, v, bay=0, amp=.6):
+    """Palette indices for values v in [0, 1] on a colour ramp, dithered a little at the steps."""
+    n = len(colors)
+    k = np.clip(np.floor(np.clip(v, 0, 1) * (n - 1) + .5 + bay * amp), 0, n - 1).astype(int)
+    return np.array([c(h) for h in colors])[k]
+
+
+def poly(x, y, pts):
+    """Pixels whose centres lie inside a polygon."""
+    inside = np.zeros(x.shape, bool)
+    for k in range(len(pts)):
+        (x1, y1), (x2, y2) = pts[k], pts[(k + 1) % len(pts)]
+        if y1 == y2:
+            continue
+        cross = (y1 > y) != (y2 > y)
+        inside ^= cross & (x < (x2 - x1) * (y - y1) / (y2 - y1) + x1)
+    return inside
+
+
+def seg(x, y, a, b):
+    """Distance from each pixel centre to the segment a-b, and the position along it (0 at a, 1 at b)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = np.clip(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1)
+    return np.hypot(x - a[0] - t * dx, y - a[1] - t * dy), t
+
+
+def line(a, b):
+    """Bresenham: the single-pixel line from a to b, as integer pixels."""
+    (x0, y0), (x1, y1) = (int(round(a[0])), int(round(a[1]))), (int(round(b[0])), int(round(b[1])))
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    err, out = dx + dy, []
+    while True:
+        out.append((x0, y0))
+        if (x0, y0) == (x1, y1):
+            return out
+        e2 = 2 * err
+        if e2 >= dy:
+            err += dy
+            x0 += sx
+        if e2 <= dx:
+            err += dx
+            y0 += sy
+
+
+def ring(mask):
+    """The pixels just outside a mask (4-neighbours): an outline."""
+    n = np.zeros_like(mask)
+    n[1:] |= mask[:-1]
+    n[:-1] |= mask[1:]
+    n[:, 1:] |= mask[:, :-1]
+    n[:, :-1] |= mask[:, 1:]
+    return n & ~mask
+
+
+def noise(rnd, x, y, scale, period=None):
+    """Value noise in [-1, 1]; with period, it repeats every period units along y (for a seamless loop)."""
+    n = 32
+    lat = np.array([rnd.uniform(-1, 1) for _ in range(n * n)]).reshape(n, n)
+    py = n if period is None else int(round(period / scale))
+    fx, fy = x / scale + 3.7, y / scale
+    ix, iy = np.floor(fx).astype(int), np.floor(fy).astype(int)
+    tx, ty = fx - ix, fy - iy
+    tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+    a, b = lat[iy % py, ix % n], lat[iy % py, (ix + 1) % n]
+    cc, d = lat[(iy + 1) % py, ix % n], lat[(iy + 1) % py, (ix + 1) % n]
+    return (a + (b - a) * tx) * (1 - ty) + (cc + (d - cc) * tx) * ty
+
+
+# ---------------------------------------------------------------- the camp
+CW, CH = 160, 90  # the camp's grid, art pixels
+FIRE_AT = (100, 80)  # centre of the fire's base on the ground
+APEX = (101, 37)  # the tripod's crown
+CAMP_FRAMES, CAMP_STEP = 8, .11
+# the tent: front apex, near and far front corners on the ground, and its back end (front moved up-left by DEPTH)
+DEPTH = (-26, -6)
+RF, FL, FR = (48, 26), (32, 75), (64, 75)
+RB, BL = (RF[0] + DEPTH[0], RF[1] + DEPTH[1]), (FL[0] + DEPTH[0], FL[1] + DEPTH[1])
+
+
+def camp_frames():
+    rnd = random.Random(7)
+    g0 = Grid(CW, CH)
+    x, y, bay = g0.x, g0.y, g0.bay
+    fx, fy = FIRE_AT
+    tufts = [(10, 70), (27, 76), (72, 78), (86, 85), (117, 85), (121, 77), (158, 85)]
+    stones = [(fx + 12.5 * math.cos(a), fy - 1 + 3.6 * math.sin(a), rnd.uniform(1.9, 2.6))
+              for a in np.linspace(0, math.tau, 10, endpoint=False) + .2]
+    embers_on_logs = [(rnd.randint(92, 108), rnd.randint(76, 80)) for _ in range(6)]
+    out = []
+    for f in range(CAMP_FRAMES):
+        ph = math.tau * f / CAMP_FRAMES
+        lit = 1 + .22 * math.sin(ph * 2) + .12 * math.sin(ph * 3 + 1)  # the fire's brightness this frame
+        g = Grid(CW, CH)
+
+        # --- ground: a warm pool of firelight, then shadows cast away from the fire, then contact shadows
+        q = ((x - fx) / (24 * lit ** .5)) ** 2 + ((y - fy) / (4.4 * lit ** .5)) ** 2
+        g.put((q < 1) & (bay < .5 - q * .9), c(GLOW[0]))
+        g.put((q < .45) & (bay < .3 - q), c(GLOW[1]))
+        tent_sh = poly(x, y, [(FL[0] - 30, FL[1] - 3), (FL[0] + 2, FL[1] - 1), (FL[0] + 2, FL[1] + 3), (FL[0] - 36, FL[1] + 1)])
+        g.put(tent_sh & (bay < .25), c(SHADE[0]))
+        g.put(poly(x, y, [(BL[0] - 2, BL[1]), (FL[0], FL[1]), (FR[0] + 2, FR[1]), (FR[0] + 2, FR[1] + 2), (FL[0], FL[1] + 2), (BL[0] - 2, BL[1] + 2)]),
+              c(SHADE[0]))
+        for bx, by, bw in ((141, 74, 8), (131, 81, 8), (150, 84, 10)):
+            sh = ((x - bx - 6) / (bw + 5)) ** 2 + ((y - by - .5) / 2.2) ** 2 < 1
+            g.put(sh & (bay < .25 + .25 * (x < bx + bw)), c(SHADE[0]))
+            g.put(((x - bx) / bw) ** 2 + ((y - by - .5) / 1.6) ** 2 < 1, c(SHADE[1]))
+        # ash ring under the stones
+        g.put((((x - fx) / 14) ** 2 + ((y - fy + .5) / 4.2) ** 2 < 1) & (bay < 0), c(SHADE[0]))
+
+        # --- the tent
+        side = poly(x, y, [BL, RB, RF, FL])
+        front = poly(x, y, [RF, FL, FR])
+        gust = f in (2, 3)  # the tied-back flap lifts a pixel in the wind
+        door = poly(x, y, [(48, 34), (41.5, 75), (55.5 + gust, 75)])
+        # side panel coordinates: a from back to front, b from the ground hem up to the ridge
+        e1 = np.array([FL[0] - BL[0], FL[1] - BL[1]], float)
+        e2 = np.array([RB[0] - BL[0], RB[1] - BL[1]], float)
+        det = e1[0] * e2[1] - e1[1] * e2[0]
+        rx_, ry_ = x - BL[0], y - BL[1]
+        a = (rx_ * e2[1] - ry_ * e2[0]) / det
+        b = (e1[0] * ry_ - e1[1] * rx_) / det
+        v = .5 + .4 * b - .25 * (1 - b) ** 4 - .05 * a
+        seam = (np.abs(a - 1 / 3) < .022) | (np.abs(a - 2 / 3) < .022)
+        v = np.where(seam & (b > .04), v - .2, v)
+        v = np.where(b < .045, v - .25, v)  # the bottom hem
+        g.put(side, ramp(CANVAS, v, bay, .22))
+        # front: in the daylight's lee, warmed on its fire side
+        v = .34 + .16 * (1 - (y - RF[1]) / 49) + .08 * (x > 48)
+        g.put(front, ramp(CANVAS, v, bay, .22))
+        edge_d = (FR[0] - x) - (FR[1] - y) * (FR[0] - RF[0]) / (FR[1] - RF[1])  # pixels in from the fire-side edge
+        warm = front & (edge_d < 3.2 * lit + .5 * bay) & (y > 40)
+        g.put(warm, c(CANVAS_WARM[0]))
+        g.put(warm & (edge_d < 1.6 * lit) & (y > 52), c(CANVAS_WARM[1]))
+        # the doorway: dark inside, firelight on the floor, a rolled bedroll, the front pole
+        g.put(door, c(INSIDE[0]))
+        g.put(door & (y > 66) & (x > 47 - lit), c(INSIDE[1]))
+        bed = ((x - 46.5) / 4.6) ** 2 + ((y - 72.2) / 2.1) ** 2 < 1
+        g.put(bed & door, c(BEDROLL[0]))
+        g.put(bed & door & (y < 71.6), c(BEDROLL[1]))
+        for j in range(34, 69):
+            g.dot(47, j, c(WOOD[3] if j < 40 else WOOD[2]))
+        # the flaps tied back along the doorway: a rolled fold of lighter canvas, a rope tie halfway down
+        fold = ring(door) & front & ~ring(front | side)
+        g.put(fold & (x < 48), c(CANVAS[3]))
+        g.put(fold & (x >= 48), c(CANVAS_WARM[1] if lit > 1 else CANVAS[2]))
+        for i in (43, 44, 52, 53 + gust):
+            g.dot(i, 58, c(ROPE[0]))
+        # edges: the ridge seam between side and front, then an outline round the whole tent
+        for p in line(RF, FL):
+            g.dot(*p, c(CANVAS[0]))
+        g.put(ring(side | front), c(INK))
+        # ridge pole ends and the guy ropes to their stakes
+        for p in ((48, 24), (48, 25), (RB[0], RB[1] - 1), (RB[0] - 1, RB[1] - 2)):
+            g.dot(*p, c(WOOD[3]))
+        for a_, b_ in ((RF, (76, 80)), (RB, (2, 60))):
+            for p in line((a_[0] + (1 if a_ is RF else -1), a_[1] + 1), b_)[1:]:
+                g.dot(*p, c(ROPE[1]))
+            g.dot(b_[0], b_[1], c(WOOD[1]))
+            g.dot(b_[0], b_[1] - 1, c(WOOD[3]))
+        for sx, sy in (FL, FR, BL):
+            g.dot(int(sx), int(sy), c(WOOD[1]))
+
+        # --- the barrels, standing to the right of the fire
+        def barrel(cx, base, w, h, lid=True):
+            t = (y - (base - h)) / h
+            hw = w / 2 * (.84 + .16 * np.sin(math.pi * np.clip(t, 0, 1)))
+            u = (x - cx) / hw
+            body = (t >= 0) & (t <= 1) & (np.abs(u) <= 1)
+            day = np.clip(-u * .55 + .45, 0, 1)
+            v = .22 + .58 * day * (1 - .25 * t)
+            stave = np.abs(((u + 1) * 3.5) % 1 - .5) > .38
+            v = np.where(stave & (np.abs(u) < .92), v - .14, v)
+            hoop = np.zeros(x.shape, bool)
+            for ht in (.1, .3, .7, .9):
+                hy = (base - h) + ht * h + 1.2 * (1 - u * u)  # hoops bow toward us: we look down on them
+                hoop |= np.abs(y - hy) < .55
+            g.put(body, ramp(WOOD, v, bay, .4))
+            g.put(body & hoop, ramp(IRON, .3 + .5 * day, bay, .4))
+            fire_side = body & (u < -.35) & ((-u - .35) * lit * (1.25 - abs(cx - fx) / 70) + .03 * bay > .32)
+            g.put(fire_side & ~hoop, c(WOOD_WARM[0]))
+            g.put(fire_side & hoop, c(IRON_WARM[0]))
+            if lid:
+                lid_m = ((x - cx) / (hw * .98)) ** 2 + ((y - (base - h)) / 2.4) ** 2 < 1
+                g.put(lid_m, c(WOOD[4]))
+                g.put(lid_m & (np.abs(x - cx) < 1), c(WOOD[3]))  # a plank seam
+                g.put(lid_m & ring(~lid_m), c(WOOD[2]))
+                g.put(lid_m & (y < base - h - 1) & (x < cx - 1), c(WOOD[5]))
+            g.put(ring(body | (lid and lid_m)), c(INK))
+            return body
+
+        barrel(141, 74, 14, 22)
+        front_b = barrel(131, 81, 15, 21)
+        g.dot(127, 70, c(INK))  # the bung
+        # a keg lying on its side at the front, chocked with a stone
+        t = (x - 141) / 17
+        hh = 4.6 * (.84 + .16 * np.sin(math.pi * np.clip(t, 0, 1)))
+        u = (y - 79.5) / hh
+        keg = (t >= 0) & (t <= 1) & (np.abs(u) <= 1)
+        v = .24 + .6 * np.clip(-u * .5 + .5, 0, 1)
+        stave = np.abs(((u + 1) * 2.5) % 1 - .5) > .38
+        v = np.where(stave & (np.abs(u) < .9), v - .14, v)
+        hoop = np.zeros(x.shape, bool)
+        for ht in (.12, .88):
+            hoop |= np.abs(x - (141 + ht * 17) + .8 * (1 - u * u)) < .55
+        g.put(keg, ramp(WOOD, v, bay, .4))
+        g.put(keg & hoop, ramp(IRON, .3 + .45 * np.clip(-u * .5 + .5, 0, 1), bay, .4))
+        end = ((x - 141) / 1.6) ** 2 + ((y - 79.5) / 3.9) ** 2 < 1  # its end, turned to the fire
+        g.put(end, c(WOOD_WARM[0] if lit > .95 else WOOD[4]))
+        g.put(end & (np.abs(y - 79.5) < .6), c(WOOD[3]))
+        g.put(ring(keg | end), c(INK))
+        g.put((((x - 148) / 2.2) ** 2 + ((y - 84.6) / 1.2) ** 2 < 1), c(STONE[1]))
+
+        # --- the fire: the back of the stone ring, the tripod's back leg, logs, flames, kettle, then the front
+        def stone(sx, sy, r):
+            m = ((x - sx) / r) ** 2 + ((y - sy) / (r * .7)) ** 2 < 1
+            v = .55 - .5 * (y - sy) / r + .1 * bay
+            g.put(m, ramp(STONE, v, bay, .5))
+            near = m & (sy < fy - 1) & (y > sy)  # the back stones' faces catch the fire
+            g.put(near & (lit > .9), c(WOOD_WARM[0]))
+            g.put(ring(m) & (g.px < 0), c(INK))
+        for sx, sy, r in stones:
+            if sy < fy - 1:
+                stone(sx, sy, r)
+
+        def leg(foot, warm_side):
+            tip = (APEX[0] + (APEX[0] - foot[0]) * .12, APEX[1] + (APEX[1] - foot[1]) * .12)
+            d, tt = seg(x, y, foot, tip)
+            m = d < 1.05
+            sgn = (x - (foot[0] + tt * (tip[0] - foot[0]))) * (1 if foot[0] < APEX[0] else -1)
+            col = np.where(sgn < 0, c(WOOD[4]), c(WOOD[2]))
+            near = (np.hypot(x - fx, y - (fy - 8)) < 15 * lit) & (sgn * warm_side > 0)
+            col = np.where(near, c(WOOD_WARM[1]), col)
+            g.put(ring(m) & (g.px < 0) & (y < foot[1]), c(INK))
+            g.put(m, col)
+
+        leg((104, 73), 1)
+        for (ax, ay), (bx, by) in (((92, 80), (100, 68)), ((109, 80), (101, 68)), ((96, 81), (106, 71))):
+            d, tt = seg(x, y, (ax, ay), (bx, by))
+            g.put(d < 1.1, ramp(WOOD[:3], .2 + .5 * (y < (ay + by) / 2), bay, .5))
+        for ex, ey in embers_on_logs:
+            g.dot(ex, ey, c(FIRE[3] if (ex + f) % 3 else FIRE[2]))
+        # flames: a tapering body broken into tongues by noise that scrolls upward and loops every 8 frames
+        hgt = fy + .5 - y
+        Hf = 23 * (.9 + .1 * lit)
+        sway = 1.1 * math.sin(ph + .3) * np.clip(hgt / Hf, 0, 1)
+        hw = 8 * np.clip(1 - hgt / Hf, 0, 1) ** .85
+        core = np.where(hw > 0, np.clip(1 - np.abs(x - fx - sway) / np.maximum(hw, 1e-6), 0, 1), 0)
+        scroll = 24 * f / CAMP_FRAMES
+        n = .65 * noise(random.Random(11), x - fx, y + scroll, 3, period=24) + .35 * noise(random.Random(12), x - fx, y + scroll, 1.6, period=24)
+        inten = core ** .8 * (1.05 - .7 * hgt / Hf) + .62 * n * (.3 + hgt / Hf) - .08
+        inten = np.where((hgt > -1) & (hgt < Hf + 4) & (np.abs(x - fx) < 11) & (y > 57), inten, 0)  # none above the lid
+        body_f = inten > .2
+        g.put(ring(body_f) & (inten > .02) & (hgt > 0), c(FIRE[0]))  # a dark-red lick only round the flames' edge
+        for k, th in enumerate((.2, .36, .52, .7, .86)):
+            g.put(inten > th, c(FIRE[k + 1]))
+        # the kettle on its chain, right under the crown: domed lid and knob, a rim, a bellied body, a spout
+        for j in range(APEX[1] + 2, 51):
+            g.dot(APEX[0], j, c(IRON[3] if j % 2 else IRON[1]))
+        for p in ((100, 51), (100, 52), (101, 53)):  # the S-hook
+            g.dot(*p, c(IRON[2]))
+        bail = [(94, 58), (94, 57), (95, 56), (96, 55), (97, 54), (98, 54), (99, 53), (100, 53), (102, 53), (103, 54),
+                (104, 54), (105, 55), (106, 56), (107, 57), (107, 58)]
+        for p in bail:
+            g.dot(*p, c(IRON[1]))
+        kx = 100.5
+        rows = {56: 3.2, 57: 4.6, 58: 6.5, 59: 7, 60: 7.4, 61: 7.5, 62: 7.4, 63: 7, 64: 6.3, 65: 5.2, 66: 3.4}
+        khw = np.zeros(x.shape)
+        for j, w in rows.items():
+            khw = np.where(np.floor(y) == j, w, khw)
+        ku = (x - kx) / np.maximum(khw, 1e-6)
+        kettle = (khw > 0) & (np.abs(ku) <= 1)
+        v = .18 + .5 * np.clip(-ku * .55 + .45, 0, 1)
+        g.put(kettle, ramp(IRON, v, bay, .3))
+        lid = kettle & (y < 58)
+        g.put(lid, ramp(IRON, .45 + .3 * np.clip(-ku, 0, 1), bay, .3))
+        g.put(kettle & (np.floor(y) == 58), c(IRON[3]))  # the rim catches the sky
+        g.put(kettle & (np.floor(y) == 58) & (ku > .3), c(IRON[2]))
+        g.put(kettle & (y > 59) & (y < 63) & (np.abs(ku + .58) < .1), c(IRON[4]))  # a streak of cool light
+        g.put(kettle & (y > 59) & (y < 64) & (np.abs(ku + .42) < .08), c(IRON[3]))
+        warm = kettle & (y >= 66 - (lit > 1.05)) & (ku > -.75)
+        g.put(warm, c(IRON_WARM[0]))  # firelight on its underside
+        g.put(warm & (y >= 66) & (np.abs(ku) < .45) & (lit > 1.12), c(IRON_WARM[1]))
+        g.dot(100, 55, c(IRON[3]))  # the knob
+        g.dot(101, 55, c(IRON[2]))
+        for p in ((108, 61), (109, 60), (110, 59), (111, 58)):  # the spout
+            g.dot(*p, c(IRON[3]))
+            g.dot(p[0], p[1] + 1, c(IRON[1]))
+        g.put(ring(kettle) & ~np.isin(g.px, [c(h) for h in IRON]), c(INK))
+        for sx, sy, r in stones:
+            if sy >= fy - 1:
+                stone(sx, sy, r)
+        leg((85, 83), 1)
+        leg((118, 83), -1)
+        # rope lashing round the crown
+        for i in range(APEX[0] - 1, APEX[0] + 2):
+            for j in range(APEX[1] - 1, APEX[1] + 2):
+                g.dot(i, j, c(ROPE[(i + j) % 2]))
+
+        # --- grass tufts
+        for tx, ty in tufts:
+            for (dx, dy), k in (((0, 0), 1), ((-1, 0), 0), ((1, 0), 0), ((0, -1), 2), ((-1, -1), 1), ((1, -2), 1)):
+                if g.px[ty + dy, tx + dx] < 0 or g.px[ty + dy, tx + dx] in (c(SHADE[0]), c(SHADE[1]), c(GLOW[0])):
+                    g.dot(tx + dx, ty + dy, c(GRASS[k]))
+        out.append(g.px)
+    return np.array(out)
+
+
+# ---------------------------------------------------------------- the lantern
+LW, LH = 26, 42
+PIVOT = (13, 0)
+LANTERN_FRAMES, LANTERN_STEP = 8, .3
+SWING = 7  # degrees each way
+
+
+def lantern_frames():
+    out = []
+    for f in range(LANTERN_FRAMES):
+        ph = math.tau * f / LANTERN_FRAMES
+        th = math.radians(SWING * math.sin(ph))
+        tl = math.radians(SWING * 1.6 * math.sin(ph - .9))  # the tassel trails the swing
+        glow = 1 + .1 * math.sin(2 * ph + .6) + .05 * math.sin(5 * ph)
+        g = Grid(LW, LH)
+        x, y, bay = g.x - PIVOT[0], g.y - PIVOT[1], g.bay
+        # into the lantern's own frame: undo the swing about the pivot
+        lx = x * math.cos(th) + y * math.sin(th)
+        ly = -x * math.sin(th) + y * math.cos(th)
+        body = ((lx / 7.2) ** 2 + ((ly - 19) / 8.6) ** 2) < 1
+        # a halo of warm light on the card round the paper
+        d = np.sqrt((lx / 7.2) ** 2 + ((ly - 19) / 8.6) ** 2)
+        g.put((d < 1.55 * glow) & (bay < -.05), c(GLOW[0]))
+        g.put((d < 1.3 * glow) & (bay < .2), c(GLOW[0]))
+        g.put((d < 1.18 * glow) & (bay < .1), c(GLOW[1]))
+        cord = (np.abs(lx) < .55) & (ly >= 0) & (ly < 9)
+        g.put(cord, c(WOOD[1]))
+        # paper lit from within: brightest at the heart, darker toward the rim; bamboo ribs ring it
+        r2 = (lx / 7.2) ** 2 + ((ly - 19) / 8.6) ** 2
+        v = (1 - .7 * r2) * glow - .12
+        rib = ((ly - 11.2) % 2.6) < .9
+        v = np.where(rib, v - .22, v)
+        g.put(body, ramp(PAPER, v, bay, .3))
+        g.put(ring(body) & (ly > 11) & (ly < 27), c(INK))
+        for y0, w in ((9, 4.6), (26.6, 4.2)):  # lacquered caps with a gilt edge
+            cap = (np.abs(lx) <= w) & (ly >= y0) & (ly < y0 + 2.4)
+            gilt = cap & (np.abs(ly - (y0 + (1.9 if y0 < 20 else .5))) < .6)
+            g.put(cap, c(INK))
+            g.put(gilt, c(GOLD[1]))
+            g.put(gilt & (lx < -1.5), c(GOLD[2]))
+        hook = (np.abs(lx) < 1.2) & (ly >= 7.6) & (ly < 9)
+        g.put(hook, c(GOLD[0]))
+        # the tassel, hung from the bottom cap and swinging on its own
+        tx, ty = x + 29 * math.sin(th), y - 29 * math.cos(th)  # from the swung bottom cap
+        ux = tx * math.cos(tl) + ty * math.sin(tl)
+        uy = -tx * math.sin(tl) + ty * math.cos(tl)
+        knot = (np.abs(ux) < 1.3) & (uy >= 0) & (uy < 2)
+        strands = (np.abs(ux) < 1.6 - uy * .08) & (uy >= 2) & (uy < 9)
+        g.put(strands, np.where(np.abs(ux) < .5, c(TASSEL[1]), c(TASSEL[0])))
+        g.put(knot, c(GOLD[1]))
+        g.put(knot & (ux < 0), c(GOLD[2]))
+        out.append(g.px)
+    return np.array(out)
+
+
+# ---------------------------------------------------------------- particles: embers, smoke, steam
+def particles(rnd, kind, n, start, spread, rise, dur, drift, stages):
+    """n particles of one kind rising `rise` pixels a pixel per step from around `start`, drifting downwind in
+    pixel steps; each changes colour (and size) through `stages`, then is gone. Keyframes are shared per kind."""
+    css = (f"@keyframes {kind}y{{0%{{transform:translateY(0);animation-timing-function:steps({rise},end)}}"
+           f"100%{{transform:translateY(-{rise}px)}}}}")
+    for v in range(3):  # three drift paths per kind, a pixel at a time
+        pts, last, amp, wav = [], None, rnd.uniform(.8, 2.2), rnd.uniform(1, 2)
+        for s in range(101):
+            u = s / 100
+            xv = round(drift * u ** 1.3 + amp * math.sin(math.tau * wav * u + v))
+            if xv != last:
+                pts.append((u * 100, xv))
+                last = xv
+        css += f"@keyframes {kind}x{v}{{" + "".join(f"{p:.0f}%{{transform:translateX({xv}px)}}" for p, xv in pts) + "}"
+    ends = [e for e, _ in stages]
+    for k, (e, _) in enumerate(stages):
+        s0 = ends[k - 1] if k else 0
+        css += (f"@keyframes {kind}s{k}{{0%{{opacity:{1 if s0 == 0 else 0}}}" + (f"{s0}%{{opacity:1}}" if s0 else "")
+                + f"{e}%{{opacity:0}}100%{{opacity:0}}}}"
+                f".{kind}s{k}{{animation:{kind}s{k} 1s step-end infinite;animation-duration:inherit;animation-delay:inherit}}")
+    svg = ""
+    for i in range(n):
+        d = rnd.uniform(*dur)
+        dl = f"-{rnd.uniform(0, d):.2f}s"
+        sx, sy = start[0] + rnd.randint(-spread, spread), start[1] + rnd.randint(-1, 1)
+        kids = "".join(f'<g class="{kind}s{k}">{shape}</g>' for k, (_, shape) in enumerate(stages))
+        svg += (f'<g transform="translate({sx} {sy})"><g style="animation:{kind}y {d:.2f}s {dl} infinite">'
+                f'<g style="animation:{kind}x{rnd.randrange(3)} {d:.2f}s step-end {dl} infinite">{kids}</g></g></g>')
+    return css, svg
+
+
+def dots(pix):
+    """A few pixels as stroked runs: pix is a list of (x, y, colour)."""
+    return "".join(f'<path stroke="{col}" d="M{x} {y + .5}h1"/>' for x, y, col in pix)
+
+
+# ---------------------------------------------------------------- frames to SVG
+def runs(mask, col):
+    """Each colour's pixels as one path of row runs: a 1-unit stroke along each run, relative moves between runs."""
+    out = {}
+    H, W = mask.shape
+    for j in range(H):
+        row, m = col[j], mask[j]
+        i = 0
+        while i < W:
+            if m[i]:
+                cc = row[i]
+                k = i + 1
+                while k < W and m[k] and row[k] == cc:
+                    k += 1
+                out.setdefault(int(cc), []).append((i, j, k - i))
+                i = k
+            else:
+                i += 1
+    paths = []
+    for cc in sorted(out):
+        d, px, py = [], 0, 0
+        for i, j, n in out[cc]:
+            d.append(f"m{i - px} {j - py}h{n}")
+            px, py = i + n, j
+        paths.append(f'<path stroke="{PAL[cc]}" d="M0 .5{"".join(d)}"/>')
+    return "".join(paths)
+
+
+def frames_svg(stack, name, step):
+    """A stack of frames as a base layer (pixels that never change, in their commonest colour) plus, per frame, only
+    the pixels that differ, each frame shown in its own slot of the loop. Returns (css, svg)."""
+    F = len(stack)
+    present = (stack >= 0).all(0)
+    counts = np.stack([(stack == stack[k]).sum(0) for k in range(F)])
+    common = np.take_along_axis(stack, counts.argmax(0)[None], 0)[0]
+    svg = runs(present, common)
+    for k in range(F):
+        diff = (stack[k] >= 0) & ~(present & (stack[k] == common))
+        svg += f'<g class="{name}{" {}0".format(name) if k == 0 else ""}" style="animation-delay:-{((F - k) % F) * step:.2f}s">{runs(diff, stack[k])}</g>'
+    css = (f"@keyframes {name}{{0%{{opacity:1}}{100 / F:.3f}%{{opacity:0}}100%{{opacity:0}}}}"
+           f".{name}{{opacity:0;animation:{name} {F * step:.2f}s step-end infinite}}.{name}0{{opacity:1}}")
+    return css, svg
+
+
+def scene(W, H):
+    """The lanterns and the camp placed on a W x H card. Returns (css, svg)."""
+    rnd = random.Random(33)
+    lcss, lsvg = frames_svg(lantern_frames(), "lf", LANTERN_STEP)
+    ccss, csvg = frames_svg(camp_frames(), "cf", CAMP_STEP)
+    fx, fy = FIRE_AT
+    ecss, esvg = particles(rnd, "e", 7, (fx, fy - 10), 8, 38, (1.6, 2.6), 6,
+                           [(35, dots([(0, 0, FIRE[5])])), (70, dots([(0, 0, FIRE[3])])), (95, dots([(0, 0, FIRE[1])]))])
+    scss, ssvg = particles(rnd, "s", 6, (fx, 48), 3, 46, (3.2, 4.6), 16,
+                           [(30, dots([(0, 0, SMOKE[0])])),
+                            (65, dots([(0, 0, SMOKE[1]), (1, 0, SMOKE[1]), (0, 1, SMOKE[1]), (1, 1, SMOKE[0])])),
+                            (95, dots([(0, 0, SMOKE[2]), (1, 1, SMOKE[2]), (2, 0, SMOKE[2]), (1, -1, SMOKE[2])]))])
+    tcss, tsvg = particles(rnd, "t", 3, (111, 56), 0, 14, (1.8, 2.6), 3,
+                           [(35, dots([(0, 0, STEAM[1])])), (75, dots([(0, 0, STEAM[1]), (1, 0, STEAM[0]), (0, -1, STEAM[0])])),
+                            (95, dots([(0, 0, STEAM[0]), (2, -1, STEAM[0])]))])
+    css = lcss + ccss + ecss + scss + tcss
+    s = PX
+    lx = 30  # the lanterns' pivots, in from each top corner
+    lant = (f'<g transform="translate({lx - PIVOT[0] * s} 0) scale({s})">{lsvg}</g>'
+            f'<g transform="translate({W - lx + PIVOT[0] * s} 0) scale(-{s} {s})">{lsvg}</g>')
+    cx0, cy0 = W - 14 - CW * s, H - 8 - CH * s
+    camp = f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">{ssvg}{esvg}{csvg}{tsvg}</g>'  # tent on the right
+    return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{lant}{camp}</g>'
+
+
+if __name__ == "__main__":  # a standalone preview: python3 src/camp.py > camp.svg
+    css, svg = scene(420, 200)
+    print(f'<svg xmlns="http://www.w3.org/2000/svg" width="420" height="200" viewBox="0 0 420 200"><style>{css}</style>'
+          f'<rect width="420" height="200" fill="#E7E2D5"/>{svg}</svg>')

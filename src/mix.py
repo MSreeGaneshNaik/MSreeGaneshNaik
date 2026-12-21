@@ -2,7 +2,7 @@
 with radium red and radium green as the only accents. mobile.py assembles them into the README."""
 from common import *
 from boot import glitch_css, cursor
-import poinciana
+import camp
 
 DMW = 350 / 550                     # Departure Mono advance, in em
 P2, P3 = "#DCD6C6", "#CDC6B3"       # plaster tone steps (look 1)
@@ -288,17 +288,18 @@ BIO = ("I design the interface, build the engine underneath, train the model tha
        "and wire the circuit it runs on. IIT Bhubaneswar, class of ’26. Based in Bengaluru, always mid-build.")
 
 
-TREE_W = 310  # units on the about card's right kept for the flame tree (poinciana.py); the text wraps short of it
+CAMP_W = 310  # units on the about card's right kept for the camp (camp.py); the text wraps short of it
+LANTERN_TOP = 60  # units added above the prompt for the paper lanterns hanging in the top corners
 
 
 def about():
     W = 880
     FS, lh = 15, 25
-    per = int((W - 56 - TREE_W) / (FS * DMW))
+    per = int((W - 56 - CAMP_W) / (FS * DMW))
     qlines = ["A jack of all trades is a master of none,", "but oftentimes better than a master of one."]  # break at the comma, no widow
     blines = wrap_text(BIO, per)
     neon = f' stroke="{INK}" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round"'
-    y_cmd, y_h = 40, 86  # 6 units less air above the prompt and under the last line than before
+    y_cmd, y_h = 40 + LANTERN_TOP, 86 + LANTERN_TOP  # 6 units less air above the prompt and under the last line than before
     y = y_h + 40
     body = (f'<text x="28" y="{y_cmd}" font-family="{FAMILY["DM"]}" font-size="{FS}" fill="{RGREEN}"{neon}>$</text>'
             + dm(28 + 2 * FS * DMW, y_cmd, "cat about.md", size=FS, fill=UM) +
@@ -312,10 +313,9 @@ def about():
         body += dm(28, y, l, size=FS, fill=INK)
         y += lh
     H = y - lh + 28
-    # the flame tree stands on the card's right, its petal carpet just under the last line
-    css, defs, tree = poinciana.placed(W - 28 - poinciana.R, H - 24, 1)
-    body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body + tree
-    return svg_doc(W, H, body, css, "A polymath. " + QUOTE + " " + BIO, defs)
+    css, art = camp.scene(W, H)  # lanterns in the top corners, the camp in the bottom right
+    body = f'<rect width="{W}" height="{H}" rx="18" fill="{PLASTER}"/>' + body + art
+    return svg_doc(W, H, body, css, "A polymath. " + QUOTE + " " + BIO)
 
 
 def link_chip(label):
