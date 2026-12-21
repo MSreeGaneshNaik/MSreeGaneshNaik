@@ -718,7 +718,8 @@ def lantern_frames():
 CLOUD = ["#B9B3C6", "#D3CEDD", "#F2F0F5", "#FFFFFF"]  # cool lavender-grey underside to a white crown
 SUN = np.array([.55, -.72, .42]) / np.linalg.norm([.55, -.72, .42])  # on the card the camp's daylight comes from the upper right
 CLOUDS = [  # (x, y) on the card, width and height in art pixels, pixels drifted per loop, seconds per loop
-    (498, 30, 36, 13, 12, 34), (612, 6, 24, 9, 10, 27), (384, 70, 15, 6, 8, 22)]
+    # a loose diagonal stepping down toward the tree, clear of the top edge, the text, the smoke and the crown
+    (444, 18, 15, 6, 8, 26), (510, 32, 36, 13, 10, 34), (606, 58, 24, 9, 10, 30)]
 
 
 def cloud(rnd, w, h):
