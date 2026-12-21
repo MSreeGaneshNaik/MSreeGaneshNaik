@@ -1,4 +1,5 @@
-"""Two paper lanterns in the about card's top corners, clouds drifting over a small camp in its bottom right: pixel art drawn as vector
+"""Two paper lanterns in the about card's top corners, clouds drifting over a small camp in its bottom right with a
+wisteria in bloom spread over the tent: pixel art drawn as vector
 squares, so it stays crisp at any zoom.
 
 The camp is laid out as one scene on one ground line, at one scale (about 30 art pixels to a metre): the canvas tent
@@ -159,6 +160,7 @@ def camp_frames():
     stones = [(fx + 12.5 * math.cos(a), fy - 1 + 3.6 * math.sin(a), rnd.uniform(1.9, 2.6))
               for a in np.linspace(0, math.tau, 10, endpoint=False) + .2]
     embers_on_logs = [(rnd.randint(92, 108), rnd.randint(76, 80)) for _ in range(6)]
+    dapple_n = noise(random.Random(21), x * 1.4, y, 3.2)
     out = []
     for f in range(CAMP_FRAMES):
         ph = math.tau * f / CAMP_FRAMES
@@ -200,6 +202,9 @@ def camp_frames():
         # front: in the daylight's lee, warmed on its fire side
         v = .34 + .16 * (1 - (y - RF[1]) / 49) + .08 * (x > 48)
         g.put(front, ramp(CANVAS, v, bay, .22))
+        dapple = (dapple_n > .15) & (y < 46 - 8 * dapple_n) & (side | front)  # the wisteria's shade on the roof
+        for k in range(1, len(CANVAS)):
+            g.put(dapple & (g.px == c(CANVAS[k])), c(CANVAS[k - 1]))
         edge_d = (FR[0] - x) - (FR[1] - y) * (FR[0] - RF[0]) / (FR[1] - RF[1])  # pixels in from the fire-side edge
         warm = front & (edge_d < 3.2 * lit + .5 * bay) & (y > 40)
         g.put(warm, c(CANVAS_WARM[0]))
@@ -526,6 +531,107 @@ def lavender_frames():
     return np.array(out)
 
 
+# ---------------------------------------------------------------- the wisteria the tent stands under
+TREE_AT = (2, -34)  # the tree's grid origin in camp pixels: its crown rises above the camp's own grid
+TW, TH = 100, 70
+WBARK = ["#2E2620", "#4A3D33", "#6B5A4A", "#8F7C66", "#B3A088"]
+WLEAF = ["#253F20", "#365C2A", "#4E7D36", "#6E9E45", "#97C25E"]
+BLOOM = ["#3E2A68", "#5C4192", "#7E62BC", "#A68CDB", "#CDBDF0", "#EDE6FB"]
+LIGHT = np.array([-.55, -.72, .42]) / np.linalg.norm([-.55, -.72, .42])  # the camp's daylight, in camp coordinates
+
+
+def wisteria_frames():
+    """A wisteria in bloom behind the tent, its crown spread over it: a trunk of two strands twisted like rope,
+    limbs fanning out under a broad crown of leaf and blossom clumps (lit from the daylight side, darker in the
+    creases and underneath), and racemes hanging from its underside over the tent's ridge, swaying in the breeze,
+    pale where they open at the top, violet at the tips."""
+    rnd = random.Random(9)
+    g0 = Grid(TW, TH)
+    x, y, bay = g0.x, g0.y, g0.bay
+    cxc, half = 50, 46
+    u = np.clip((x - cxc) / half, -1, 1)
+    top = 6 + 16 * u * u
+    bot = 28 + 3 * u * u
+    clumps = []
+    for row in range(5):
+        xx = cxc - half + 3 + rnd.uniform(0, 3)
+        while xx < cxc + half - 2:
+            uu = (xx - cxc) / half
+            t_, b_ = 6 + 16 * uu * uu, 28 + 3 * uu * uu
+            r = min(6, (b_ - t_) * .38) * rnd.uniform(.8, 1.15)
+            yy = t_ + 2.5 + (b_ - t_ - 5) * row / 4 + rnd.uniform(-1.5, 1.5)
+            bloom = rnd.random() < .45 + .4 * row / 4
+            clumps.append((xx + rnd.uniform(-1.5, 1.5), yy, max(r, 3.2), row * 2.5 + rnd.uniform(0, 5), bloom))
+            xx += max(r, 3.2) * rnd.uniform(1, 1.3)
+    z1 = np.full(x.shape, -1e9)
+    z2 = np.full(x.shape, -1e9)
+    nx = ny = nz = np.zeros(x.shape)
+    mat = np.zeros(x.shape, bool)
+    for cx, cy, r, z0, bloom in clumps:
+        dx, dy = (x - cx) / r, (y - cy) / r
+        d2 = dx * dx + dy * dy
+        h = np.sqrt(np.clip(1 - d2, 0, 1))
+        z = np.where(d2 < 1, z0 + r * h, -1e9)
+        win = z > z1
+        z2 = np.where(win, z1, np.maximum(z2, z))
+        z1, nx, ny, nz = np.where(win, z, z1), np.where(win, dx, nx), np.where(win, dy, ny), np.where(win, h, nz)
+        mat = np.where(win, bloom, mat)
+    crown = z1 > -1e8
+    lam = np.clip(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], 0, 1)
+    crease = np.where(z2 > -1e8, np.clip(1 - (z1 - z2) / 5, 0, 1), 0)
+    hc = np.clip((y - top) / (bot - top), 0, 1)
+    v = .12 + .66 * lam + .18 * (1 - hc) - .3 * crease - .12 * hc
+    leaf_px = ramp(WLEAF, v, bay, .4)
+    bloom_px = ramp(BLOOM[:5], v + .05, bay, .4)
+
+    # the trunk: two strands twisted round each other, rising from behind the tent's ridge to the crown
+    trunk = {}
+    for j in range(24, TH):
+        for strand, ph in ((0, 0), (1, math.pi)):
+            xc = 46 + 2.4 * math.sin(j * .3 + ph) + (j - 24) * .04
+            front_ = math.cos(j * .3 + ph) > 0  # which strand passes in front here
+            for i in range(int(math.floor(xc)) - 1, int(math.floor(xc)) + 2):
+                lit = i < xc - .3
+                key = (i, j)
+                if key not in trunk or front_:
+                    trunk[key] = WBARK[3 if lit else 1] if front_ else WBARK[2 if lit else 0]
+    limbs = [((46, 26), (28, 22), (10, 26)), ((46, 26), (36, 18), (26, 20)), ((47, 26), (60, 18), (72, 20)),
+             ((47, 26), (68, 22), (90, 27))]
+    racemes = []
+    for k, rx in enumerate(range(8, 94, 3)):
+        rx += rnd.randint(-1, 1)
+        uu = (rx - cxc) / half
+        racemes.append((rx, int(28 + 3 * uu * uu) - 3 + rnd.randint(0, 2), rnd.randint(7, 17)))
+    racemes.sort(key=lambda r: -r[2])  # the long ones hang behind
+    out = []
+    for f in range(BREEZE_FRAMES):
+        g = Grid(TW, TH)
+        for (i, j), col in trunk.items():
+            g.dot(i, j, c(col))
+        g.put(ring(g.px >= 0) & (y > 26), c(INK))
+        for a, b_, cc in limbs:
+            for i in range(9):
+                t = i / 8
+                px_ = (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * b_[0] + t * t * cc[0]
+                py_ = (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * b_[1] + t * t * cc[1]
+                g.dot(int(round(px_)), int(round(py_)), c(WBARK[2]))
+                g.dot(int(round(px_)), int(round(py_)) + 1, c(WBARK[0]))
+        g.put(crown, np.where(mat, bloom_px, leaf_px))
+        g.put(crown & (hc > .8), np.where(mat, c(BLOOM[0]), c(WLEAF[0])))  # the crown's underside in its own shade
+        for rx, ry, L in racemes:
+            push = breeze(f, rx + TREE_AT[0])
+            for r in range(L + 1):
+                t = r / L
+                cx = int(round(rx + push * t ** 1.5))
+                w = 1 if t > .7 else 2 if t > .35 else 3
+                tone = 3 if t < .3 else 2 if t < .6 else 1 if t < .85 else 0  # lilac where it opens, violet buds at the tip
+                for dx in range(-(w // 2), w - w // 2):
+                    col = BLOOM[tone + 1] if dx < 0 else BLOOM[tone] if dx == 0 else BLOOM[max(0, tone - 1)]
+                    g.dot(cx + dx, ry + r, c(col))
+        out.append(g.px)
+    return np.array(out)
+
+
 # ---------------------------------------------------------------- the lantern
 LW, LH = 26, 42
 PIVOT = (13, 0)
@@ -585,7 +691,7 @@ def lantern_frames():
 CLOUD = ["#B9B3C6", "#D3CEDD", "#F2F0F5", "#FFFFFF"]  # cool lavender-grey underside to a white crown
 SUN = np.array([.55, -.72, .42]) / np.linalg.norm([.55, -.72, .42])  # on the card the camp's daylight comes from the upper right
 CLOUDS = [  # (x, y) on the card, width and height in art pixels, pixels drifted per loop, seconds per loop
-    (655, 44, 36, 13, 12, 34), (770, 16, 24, 9, 10, 27), (566, 88, 15, 6, 8, 22)]
+    (498, 30, 36, 13, 12, 34), (612, 6, 24, 9, 10, 27), (384, 70, 15, 6, 8, 22)]
 
 
 def cloud(rnd, w, h):
@@ -637,8 +743,8 @@ def clouds_svg(rnd):
 def particles(rnd, kind, n, start, spread, rise, dur, drift, stages):
     """n particles of one kind rising `rise` pixels a pixel per step from around `start`, drifting downwind in
     pixel steps; each changes colour (and size) through `stages`, then is gone. Keyframes are shared per kind."""
-    css = (f"@keyframes {kind}y{{0%{{transform:translateY(0);animation-timing-function:steps({rise},end)}}"
-           f"100%{{transform:translateY(-{rise}px)}}}}")
+    css = (f"@keyframes {kind}y{{0%{{transform:translateY(0);animation-timing-function:steps({abs(rise)},end)}}"
+           f"100%{{transform:translateY({-rise}px)}}}}")  # a negative rise falls
     for v in range(3):  # three drift paths per kind, a pixel at a time
         pts, last, amp, wav = [], None, rnd.uniform(.8, 2.2), rnd.uniform(1, 2)
         for s in range(101):
@@ -721,6 +827,7 @@ def scene(W, H):
     ccss, csvg = frames_svg(camp_frames(), "cf", CAMP_STEP)
     wcss, wsvg = frames_svg(wheat_frames(), "wf", BREEZE_STEP)
     vcss, vsvg = frames_svg(lavender_frames(), "vf", BREEZE_STEP)
+    tcss_, tsvg_ = frames_svg(wisteria_frames(), "tf", BREEZE_STEP)
     fx, fy = FIRE_AT
     ecss, esvg = particles(rnd, "e", 7, (fx, fy - 10), 8, 38, (1.6, 2.6), 6,
                            [(35, dots([(0, 0, FIRE[5])])), (70, dots([(0, 0, FIRE[3])])), (95, dots([(0, 0, FIRE[1])]))])
@@ -732,15 +839,18 @@ def scene(W, H):
                            [(35, dots([(0, 0, STEAM[1])])), (75, dots([(0, 0, STEAM[1]), (1, 0, STEAM[0]), (0, -1, STEAM[0])])),
                             (95, dots([(0, 0, STEAM[0]), (2, -1, STEAM[0])]))])
     kcss, ksvg = clouds_svg(rnd)
-    css = kcss + lcss + ccss + wcss + vcss + ecss + scss + tcss
+    pcss, psvg = particles(rnd, "w", 5, (52, 6), 32, -44, (5.5, 8), 14,  # wisteria petals drifting down
+                           [(55, dots([(0, 0, BLOOM[4])])), (85, dots([(0, 0, BLOOM[3])])), (97, dots([(0, 0, BLOOM[2])]))])
+    css = kcss + lcss + ccss + wcss + vcss + tcss_ + ecss + scss + tcss + pcss
     s = PX
     lx = 30  # the lanterns' pivots, in from each top corner
     lift = -12  # cords shortened (their tops run off the card's edge) so the tassels clear the heading below
     lant = (f'<g transform="translate({lx - PIVOT[0] * s} {lift}) scale({s})">{lsvg}</g>'
             f'<g transform="translate({W - lx + PIVOT[0] * s} {lift}) scale(-{s} {s})">{lsvg}</g>')
-    cx0, cy0 = W - 14 - CW * s, H - 8 - CH * s
+    cx0, cy0 = W - 28 - CW * s, H - 8 - CH * s  # 28 in from the right: the text's left margin
     camp = (f'<g transform="translate({cx0 + CW * s} {cy0}) scale(-{s} {s})">'  # mirrored: tent on the right
-            f'{wsvg}{ssvg}{esvg}{csvg}{vsvg}{tsvg}</g>')  # wheat behind the tent, lavender in front of it
+            f'<g transform="translate({TREE_AT[0]} {TREE_AT[1]})">{tsvg_}</g>'  # the wisteria, furthest back
+            f'{wsvg}{ssvg}{esvg}{csvg}{vsvg}{tsvg}{psvg}</g>')  # wheat behind the tent, lavender in front of it
     return css, f'<g aria-hidden="true" shape-rendering="crispEdges" fill="none">{ksvg}{lant}{camp}</g>'
 
 
