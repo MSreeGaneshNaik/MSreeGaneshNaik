@@ -1,255 +1,358 @@
-"""A flame tree (Delonix regia, the gulmohar) in full bloom, drawn as vectors for the about card's right side.
+"""A flame tree (Delonix regia, the gulmohar) in full bloom for the about card's right side: pixel art, drawn as vectors.
 
-After VfxSmith's pixel-art "Crimson poinciana tree": an umbrella of scarlet blossom over a fringe of fern-green
-leaves, a forked trunk on flared roots, petals drifting down onto a red carpet. Here every part is a vector shape and
-all motion is CSS @keyframes, so it plays inside GitHub's <img>:
-- the crown sways on the fork, two blossom layers rustle against it, sunlit flowers glint
-- petals fall in the wind, tumbling, land and melt into the carpet
-Seeded random, so the same source gives the same bytes. Reduced motion leaves it still, in bloom.
+After VfxSmith's pixel-art "Crimson poinciana tree", made from scratch here: every art pixel is a vector square, so it
+stays crisp at any zoom, and the look comes from how the pixels are shaded rather than from any image.
+- one light, from the upper left: each blossom clump, leaf clump and limb is shaded as a lit volume, quantised to a
+  short pixel-art ramp with ordered dithering; creases between clumps fall into shade
+- the crown casts its shadow onto the fern-green fringe, the limbs under it and the ground (offset away from the light)
+- motion is pixel-stepped like a sprite: the crown and leaves shift a pixel in the wind and their edges shimmer, frame
+  by frame; petals fall one pixel at a time, tumbling, and land on the carpet
 
-tree() draws in its own units: trunk base at (0, 0), the crown about 300 wide and 215 tall. place it with a
-translate/scale; transform origins below are in these units.
+The frames are stored as one base layer (pixels that never change) plus, per frame, only the pixels that differ; CSS
+steps through them. Seeded, so the same source gives the same bytes. Reduced motion shows frame 0, still.
+
+Shapes are in tree units (trunk base at 0,0; crown about 300 wide, 220 tall). g is the art-pixel size in tree units.
 """
 import math, random
+import numpy as np
 
-SEED = 33  # VfxSmith's seed for the effect
+SEED = 33
+# ramps, shade to light
+CROWN = ["#3F0C08", "#6A170E", "#951F14", "#BE321A", "#DD4F20", "#EF7432", "#F79A4C", "#FDC57E", "#FFE3B0"]
+LEAF = ["#0C311C", "#174F2A", "#2E7434", "#4C9A42", "#79BF55", "#AEE07A"]
+BARK = ["#21140D", "#352217", "#4F3423", "#6C4A33", "#8E6547", "#B48761"]
+INK = "#1A1712"
+SHADE = ["#DAD3C2", "#CBC3AF", "#BAB19B"]  # the plaster card, stepped into shadow
+PAL = CROWN + LEAF + BARK + [INK] + SHADE
+C0, L0, B0 = 0, len(CROWN), len(CROWN) + len(LEAF)
+IK = B0 + len(BARK)
+S0 = IK + 1
 
-# blossom, shade to sun; leaves, shade to sun; bark
-BLOOM = ["#7A170E", "#9E2213", "#C0301A", "#DA4420", "#EE6128", "#F98536", "#FFA54C", "#FFC373"]
-LEAF = ["#244D23", "#326A2C", "#478A36", "#67A843", "#8FC65A"]
-BARK, BARK_DK, BARK_LT = "#6A4331", "#45291D", "#94684B"
-STAMEN = "#FFE2A3"
-FORK = (0, -66)  # the crown sways about the trunk's fork
 R = 150  # crown half-width
+LIGHT = np.array([-0.55, -0.72, 0.42])
+LIGHT = LIGHT / np.linalg.norm(LIGHT)
+BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + .5) / 16 - .5
+X0, X1, Y0, Y1 = -164, 164, -228, 10  # the drawing's extent, tree units
+
+FRAMES, STEP = 6, .3  # shimmer frames and seconds each
+TRUNK = [((0, 3), (1, -36), (0, -68), 26, 16)]
+ROOTS = [((-5, -16), (-18, -2), (-40, 3), 13, 3), ((5, -16), (19, -2), (42, 3), 13, 3),
+         ((-2, -9), (-7, 0), (-17, 4), 9, 3), ((3, -9), (9, 0), (20, 4), 9, 3)]
+LIMBS = [((0, -66), (-34, -84), (-84, -116), 14, 6), ((0, -66), (-14, -102), (-34, -138), 11, 5),
+         ((0, -66), (36, -86), (88, -114), 14, 6), ((0, -66), (14, -104), (30, -140), 11, 5),
+         ((-50, -99), (-88, -105), (-124, -121), 7, 3), ((52, -99), (92, -103), (128, -119), 7, 3),
+         ((-3, -80), (-2, -120), (4, -160), 7, 3)]
+GRID = [2.5]  # art-pixel size in tree units, set by draw()
 
 
-def f(v):
-    s = f"{v:.1f}"
-    return "0" if s in ("0.0", "-0.0") else s.rstrip("0").rstrip(".") if "." in s else s
-
-
-def pts(seq):
-    return " ".join(f"{f(x)} {f(y)}" for x, y in seq)
-
-
-def limb(p0, c, p1, w0, w1, n=12, off=0.0, scale=1.0):
-    """A tapered limb along the quadratic curve p0-c-p1, as a closed path. off shifts it sideways (in widths) and
-    scale narrows it: the bark's light and shade strips are thinner copies of the limb, set off to one side."""
-    L, Rt = [], []
-    for i in range(n + 1):
-        t = i / n
-        x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p1[0]
-        y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p1[1]
-        dx = 2 * (1 - t) * (c[0] - p0[0]) + 2 * t * (p1[0] - c[0])
-        dy = 2 * (1 - t) * (c[1] - p0[1]) + 2 * t * (p1[1] - c[1])
-        d = math.hypot(dx, dy) or 1
-        nx, ny = -dy / d, dx / d
-        w = w0 + (w1 - w0) * t
-        cx, cy = x + nx * w * off, y + ny * w * off
-        h = w * scale / 2
-        L.append((cx + nx * h, cy + ny * h))
-        Rt.append((cx - nx * h, cy - ny * h))
-    return "M" + pts(L) + " L" + pts(Rt[::-1]) + "Z"
-
-
-# trunk and roots stay put; the limbs above the fork sway with the crown
-TRUNK = [((0, 3), (1, -34), FORK, 27, 17)]
-ROOTS = [((-5, -18), (-17, -3), (-38, 3), 13, 2), ((5, -18), (18, -3), (40, 3), 13, 2),
-         ((-2, -10), (-8, 0), (-16, 4), 9, 2), ((3, -10), (9, 0), (19, 4), 9, 2)]
-LIMBS = [(FORK, (-34, -84), (-82, -118), 15, 5), (FORK, (-14, -102), (-34, -138), 11, 4),
-         (FORK, (36, -86), (86, -116), 15, 5), (FORK, (14, -104), (30, -140), 11, 4),
-         ((-50, -100), (-86, -106), (-120, -124), 6, 2), ((52, -100), (90, -104), (124, -122), 6, 2),
-         ((-22, -114), (-52, -128), (-66, -150), 5, 2), ((20, -116), (50, -128), (64, -152), 5, 2),
-         ((-3, -80), (-2, -120), (4, -160), 7, 2.5)]
-
-
-def bark(parts, shade=True):
-    base = "".join(limb(*p) for p in parts)
-    out = f'<path d="{base}" fill="{BARK}"/>'
-    if shade:
-        out += f'<path d="{"".join(limb(*p, off=.26, scale=.42) for p in parts)}" fill="{BARK_DK}" opacity=".6"/>'
-        out += f'<path d="{"".join(limb(*p, off=-.24, scale=.3) for p in parts)}" fill="{BARK_LT}" opacity=".55"/>'
-    return out
-
-
-def top(x):  # crown silhouette: a broad umbrella, flatter on top
-    u = min(1, abs(x) / R)
+def top(x):  # crown silhouette, a broad flat-topped umbrella
+    u = np.minimum(1, np.abs(x) / R)
     return -116 - 90 * (1 - u * u) ** .42
 
 
 def bottom(x):  # the underside droops a little toward the rim
-    u = x / R
-    return -112 + 12 * u * u
+    return -110 + 12 * (x / R) ** 2
 
 
-def circle(x, y, r):
-    return f"M{f(x - r)} {f(y)}a{f(r)} {f(r)} 0 1 0 {f(2 * r)} 0a{f(r)} {f(r)} 0 1 0 {f(-2 * r)} 0"
+def noise(rnd, x, y, scale):
+    """Smooth value noise in [-1, 1] on arrays x, y (tree units)."""
+    n = 64
+    lat = np.array([rnd.uniform(-1, 1) for _ in range(n * n)]).reshape(n, n)
+    fx, fy = x / scale + 7.3, y / scale + 11.1
+    ix, iy = np.floor(fx).astype(int), np.floor(fy).astype(int)
+    tx, ty = fx - ix, fy - iy
+    tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+    a, b = lat[iy % n, ix % n], lat[iy % n, (ix + 1) % n]
+    c, d = lat[(iy + 1) % n, ix % n], lat[(iy + 1) % n, (ix + 1) % n]
+    return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty
 
 
-def flower(rnd, x, y, r):
-    """Five round petals about a centre: reads as one poinciana flower at this size."""
-    a0 = rnd.uniform(0, math.tau)
-    return "".join(circle(x + r * .55 * math.cos(a0 + k * math.tau / 5), y + r * .55 * math.sin(a0 + k * math.tau / 5), r * .52)
-                   for k in range(5))
+def fbm(rnd, x, y, scale):
+    return .6 * noise(rnd, x, y, scale) + .3 * noise(rnd, x, y, scale / 2.1) + .1 * noise(rnd, x, y, scale / 4.3)
 
 
-def symbols(rnd):
-    d = []
-    # blossom clusters: petals take the group's fill, stamens its color, so one symbol serves every tone
-    for v in range(4):
-        petals, stam = "", ""
-        for _ in range(rnd.randint(6, 8)):
-            a, rr = rnd.uniform(0, math.tau), 6.5 * math.sqrt(rnd.random())
-            x, y, r = rr * math.cos(a), rr * math.sin(a) * .8, rnd.uniform(2.3, 3.3)
-            petals += flower(rnd, x, y, r)
-            if rnd.random() < .45:
-                stam += circle(x, y, .7)
-        d.append(f'<symbol id="b{v}" overflow="visible"><path d="{petals}"/><path d="{stam}" fill="currentColor"/></symbol>')
-    d.append(f'<symbol id="fl" overflow="visible"><path d="{flower(rnd, 0, 0, 3.2)}"/>'
-             f'<path d="{circle(0, 0, .9)}" fill="{STAMEN}"/></symbol>')
-    # fern fronds hanging from the crown's rim: a feathered blade, six angles
-    blade = [(0, 0)]
-    for i in range(7):
-        y = 1.4 + i * 2.3
-        w = 3.6 * (1 - i / 9)
-        blade += [(w, y + .5), (w * .25, y + 1.5)]
-    blade += [(0, 19)]
-    shape = blade + [(-x, y) for x, y in blade[::-1][1:-1]]
-    for v, ang in enumerate((-58, -32, -10, 12, 34, 60)):
-        c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-        d.append(f'<symbol id="n{v}" overflow="visible"><path d="M{pts((x * c - y * s, x * s + y * c) for x, y in shape)}Z"/></symbol>')
-    # a petal
-    d.append('<symbol id="pt" overflow="visible"><path d="M0-2.7c2.3 0 3.5 2 2.4 3.7S-1.3 3.6-2.5 1.8-1.7-2.7 0-2.7z"/></symbol>')
-    return "".join(d)
+def ramp(v, n, bay, amp=.9):
+    """Quantise v in [0, 1] to n steps, dithered at the step edges."""
+    return np.clip(np.floor(np.clip(v, 0, 1) * (n - 1) + .5 + bay * amp), 0, n - 1).astype(int)
 
 
-def falls(rnd, n):
-    """Falling petals: each drifts on the wind and tumbles as it falls about 110 units, lands, then fades into the
-    carpet. Returns css and the petals, each started at its own spot under the crown."""
+def spheres(blobs, x, y):
+    """Clumps as spheres: per pixel whether it is covered, the nearest surface's light, how close the next clump's
+    surface is (a crease), and how deep inside the outline the pixel lies (tree units, negative outside)."""
+    z1 = np.full(x.shape, -1e9)
+    z2 = np.full(x.shape, -1e9)
+    nx, ny, nz = np.zeros(x.shape), np.zeros(x.shape), np.zeros(x.shape)
+    depth = np.full(x.shape, -1e9)
+    for cx, cy, r, z0 in blobs:
+        dx, dy = (x - cx) / r, (y - cy) / r
+        d2 = dx * dx + dy * dy
+        depth = np.maximum(depth, r * (1 - np.sqrt(d2)))
+        h = np.sqrt(np.clip(1 - d2, 0, 1))
+        z = np.where(d2 < 1, z0 + r * h, -1e9)
+        win = z > z1
+        z2 = np.where(win, z1, np.maximum(z2, z))
+        z1 = np.where(win, z, z1)
+        nx, ny, nz = np.where(win, dx, nx), np.where(win, dy, ny), np.where(win, h, nz)
+    lam = np.clip(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], 0, 1)
+    crease = np.where(z2 > -1e8, np.clip(1 - (z1 - z2) / 7, 0, 1), 0)
+    return z1 > -1e8, lam, crease, depth
+
+
+def limb_field(parts, x, y):
+    """Tapered limbs: per pixel inside a limb its cylinder shading, plus the outline ring on the limbs' shadow side."""
+    inside = np.zeros(x.shape, bool)
+    lam = np.zeros(x.shape)
+    ring = np.zeros(x.shape, bool)
+    best = np.full(x.shape, 1e9)
+    L2 = LIGHT[:2] / np.linalg.norm(LIGHT[:2])
+    for p0, c, p1, w0, w1 in parts:
+        ts = np.linspace(0, 1, 48)
+        px = (1 - ts) ** 2 * p0[0] + 2 * (1 - ts) * ts * c[0] + ts * ts * p1[0]
+        py = (1 - ts) ** 2 * p0[1] + 2 * (1 - ts) * ts * c[1] + ts * ts * p1[1]
+        tx = 2 * (1 - ts) * (c[0] - p0[0]) + 2 * ts * (p1[0] - c[0])
+        ty = 2 * (1 - ts) * (c[1] - p0[1]) + 2 * ts * (p1[1] - c[1])
+        tl = np.hypot(tx, ty)
+        tx, ty = tx / tl, ty / tl
+        d = np.full(x.shape, 1e9)
+        k = np.zeros(x.shape, int)
+        for i in range(len(ts)):
+            di = np.hypot(x - px[i], y - py[i])
+            m = di < d
+            d, k = np.where(m, di, d), np.where(m, i, k)
+        hw = (w0 + (w1 - w0) * ts[k]) / 2
+        ox, oy = -ty[k], tx[k]  # across the limb
+        s = ((x - px[k]) * ox + (y - py[k]) * oy) / hw
+        rel = d / hw
+        here = (rel < 1) & (rel < best)
+        sc = np.clip(s, -1, 1)
+        nzz = np.sqrt(np.clip(1 - sc * sc, 0, 1))
+        l = np.clip(ox * sc * LIGHT[0] + oy * sc * LIGHT[1] + nzz * LIGHT[2], 0, 1)
+        lam = np.where(here, l, lam)
+        inside |= here
+        best = np.where(here, rel, best)
+        shadow_side = (np.sign(s) * (ox * L2[0] + oy * L2[1])) < .25
+        ring |= (rel >= 1) & (d < hw + 1.15 * GRID[0]) & shadow_side
+    return inside, lam, ring & ~inside
+
+
+def draw(g, frames=FRAMES):
+    """The tree as pixel layers on a grid (palette indices, -1 transparent): the static ground, trunk and limbs; the
+    leaves; the crown in three height bands. Leaves and crown come as a stack of shimmer frames. Returns the layers
+    and the grid's origin and size."""
+    GRID[0] = g
+    W, H = int(math.ceil((X1 - X0) / g)), int(math.ceil((Y1 - Y0) / g))
+    ox, oy = -W * g / 2, Y0
+    I, J = np.meshgrid(np.arange(W), np.arange(H))
+    x, y = ox + (I + .5) * g, oy + (J + .5) * g
+    bay = BAYER[J % 4, I % 4]
+    rnd = random.Random(SEED)
+    grid = lambda: np.array([rnd.random() for _ in range(W * H)]).reshape(H, W)
+    hsh, flick, speck = grid(), grid(), grid()
+    phase = grid() * math.tau
+
+    # the crown: many small flower clumps filling the umbrella, smaller toward the rim, then bumps along the top edge
+    crown = []
+    for row in range(7):
+        xx = -R + 8 + rnd.uniform(0, 6)
+        while xx < R - 6:
+            th = bottom(xx) - top(xx)
+            r = float(np.clip(.2 * th, 6.5, 13)) * rnd.uniform(.8, 1.2)
+            yy = top(xx) + 4 + (th - 10) * row / 6 + rnd.uniform(-3, 3)
+            crown.append((xx + rnd.uniform(-4, 4), float(yy), r, row * 2.5 + rnd.uniform(0, 7)))
+            xx += r * rnd.uniform(.95, 1.35)
+    xx = -R + 4
+    while xx < R - 4:
+        crown.append((xx, float(top(xx)) + rnd.uniform(2, 6), rnd.uniform(5, 8.5), rnd.uniform(-4, 2)))
+        xx += rnd.uniform(6, 11)
+    leaves = []
+    xx = -R + 2
+    while xx < R - 2:
+        leaves.append((xx + rnd.uniform(-3, 3), float(bottom(xx)) + rnd.uniform(5, 12), rnd.uniform(7.5, 12), rnd.uniform(0, 10)))
+        xx += rnd.uniform(5, 9)
+
+    tex_c = fbm(rnd, x, y, 6)
+    fine = noise(rnd, x, y, 2.2)  # flower-by-flower speckle
+    pock = noise(rnd, x, y, 5.5)
+    tex_l = fbm(rnd, x * 2.2, y * .5, 6)  # leaves: streaked downward, like hanging fronds
+    tex_b = noise(rnd, x * .5, y * .5, 2.5)
+
+    static = np.full((H, W), -1)
+    # the ground: the crown's cast shadow, offset away from the light, darkest at the trunk, and fallen petals
+    q = ((x - 22) / 132) ** 2 + ((y - 3) / 7.5) ** 2
+    qc = ((x - 6) / 34) ** 2 + ((y - 3) / 4) ** 2
+    sh = np.clip(1 - q, 0, 1) * 1.15 + np.clip(1 - qc, 0, 1) * .9
+    si = ramp(sh / 1.6, 4, bay, .95)
+    static = np.where(si > 0, S0 + si - 1, static)
+    for _ in range(150):
+        cx = rnd.triangular(-146, 152, 24)
+        cy = rnd.uniform(-2, 6) * (1 - abs(cx - 20) / 200)
+        ci = rnd.choice((2, 3, 3, 4, 4, 5, 6))
+        i, j = int((cx - ox) / g), int((cy - oy) / g)
+        if 0 <= j < H and 0 <= i < W:
+            static[j, i] = ci
+            if rnd.random() < .5 and i + 1 < W:
+                static[j, i + 1] = max(1, ci - 1)  # a petal two pixels long, its far end in shade
+    # trunk and roots: cylinders, darker where they meet the ground
+    for parts, ao_h in ((ROOTS, 10), (TRUNK, 26)):
+        inside, lam, ring = limb_field(parts, x, y)
+        v = .1 + .78 * lam + .1 * tex_b - .28 * np.clip(1 - (-y) / ao_h, 0, 1)
+        static = np.where(ring, IK, static)
+        static = np.where(inside, B0 + ramp(v, len(BARK), bay), static)
+    # the limbs, in the crown's shadow where they run up under it, outlined in ink on their shadow side
+    inside, lam, ring = limb_field(LIMBS, x, y)
+    under = np.clip(1 - (y - bottom(x)) / 26, 0, 1)
+    limbs = np.full((H, W), -1)
+    limbs = np.where(ring, IK, limbs)
+    limbs = np.where(inside, B0 + ramp(.12 + .76 * lam + .1 * tex_b - .42 * under, len(BARK), bay), limbs)
+
+    # leaves: lit clumps, darkest right under the crown where its shadow falls; a few fallen petals caught in them
+    on, lam, crease, depth = spheres(leaves, x, y)
+    lv = .36 + .6 * lam - .34 * np.clip(1 - (y - bottom(x)) / 9, 0, 1) - .18 * crease + .17 * tex_l
+    ledge = depth / g
+    # crown: sunlit on top and to the left, creases and the underside in shade, pockets of deep red between the heads
+    con, clam, ccrease, cdepth = spheres(crown, x, y)
+    hc = np.clip((y - top(x)) / (bottom(x) - top(x)), 0, 1)
+    cv = .14 + .66 * clam + .34 * (1 - hc) ** 1.5 - .34 * ccrease + .12 * tex_c + .16 * fine - .2 * hc ** 2
+    cv = np.where(pock < -.6, cv - .3, cv)
+    cedge = cdepth / g
+    con &= y < bottom(x) - 1
+    # how far inside the crown's overall outline a pixel is (pixels); gaps between clumps deeper than the rim look
+    # into the shaded heart of the crown rather than through it
+    env = np.minimum(np.minimum(y - top(x), bottom(x) - 1 - y), R - np.abs(x)) / g
+    heart = ~con & (env > 2.5) & (cv > -9)
+    hv = .02 + .1 * (1 - hc) + .06 * fine
+
+    def frame(f):
+        ph = math.tau * f / frames
+        w = np.sin(ph + phase)  # each shimmering pixel on its own beat
+        lf = np.full((H, W), -1)
+        keep = on & ~((ledge < 1.6) & (hsh > .6 + .16 * (w > 0)))
+        li = L0 + ramp(lv + .1 * (flick < .12) * w, len(LEAF), bay)
+        li = np.where(speck < .03, C0 + 3 + (speck * 100).astype(int) % 3, li)
+        lf = np.where(keep, li, lf)
+        cf = np.full((H, W), -1)
+        # the rim breaks up into loose flowers that come and go; a sprinkle of flowers inside catch the light in turn
+        rim = (cedge < 2.4) & (env < 4)
+        keep = con & ~(rim & (hsh > .64 - .12 * (flick < .3) * w))
+        stray = (cedge > -1.3) & (cedge < 0) & (env < 4) & (hsh > .93 - .05 * (flick < .5) * w) & (y < bottom(x) - 2)
+        ci = C0 + ramp(cv + .16 * (flick < .1) * w, len(CROWN), bay)
+        cf = np.where(heart, C0 + ramp(hv, 3, bay), cf)
+        cf = np.where(keep | stray, ci, cf)
+        return lf, cf
+
+    fr = [frame(f) for f in range(frames)]
+    band = np.where(hc < .34, 0, np.where(hc < .64, 1, 2))
+    crowns = np.array([c for _, c in fr])
+    masks = [band == b for b in range(3)]
+    for b in (1, 2):  # each lower band also holds a pixel of the band above along their seam, under it, so a band
+        near = np.zeros_like(masks[b])  # shifted a pixel by the wind never opens a gap onto the card
+        near[:, 1:] |= masks[b][:, :-1]
+        near[:, :-1] |= masks[b][:, 1:]
+        masks[b] = masks[b] | (near & (band == b - 1))
+    bands = [np.where(m[None], crowns, -1) for m in masks]
+    return dict(static=static, limbs=limbs, leaves=np.array([l for l, _ in fr]), bands=bands), (ox, oy, W, H)
+
+
+def runs(mask, col):
+    """Each colour's pixels as one path of row runs: a 1-unit stroke along each run, relative moves between them."""
+    out = {}
+    H, W = mask.shape
+    for j in range(H):
+        row, m = col[j], mask[j]
+        i = 0
+        while i < W:
+            if m[i]:
+                c = row[i]
+                k = i + 1
+                while k < W and m[k] and row[k] == c:
+                    k += 1
+                out.setdefault(int(c), []).append((i, j, k - i))
+                i = k
+            else:
+                i += 1
+    paths = []
+    for c in sorted(out):
+        d, px, py = [], 0, 0
+        for i, j, n in out[c]:
+            d.append(f"m{i - px} {j - py}h{n}")
+            px, py = i + n, j
+        paths.append(f'<path stroke="{PAL[c]}" d="M0 .5{"".join(d)}"/>')
+    return "".join(paths)
+
+
+def frames_svg(stack, cls):
+    """A stack of frames as one base layer (pixels that never change, in their commonest colour) plus, per frame,
+    only the pixels that differ, shown one frame at a time."""
+    F = len(stack)
+    present = (stack >= 0).all(0)
+    counts = np.stack([(stack == stack[k]).sum(0) for k in range(F)])
+    common = np.take_along_axis(stack, counts.argmax(0)[None], 0)[0]
+    out = runs(present, common)
+    for k in range(F):
+        diff = (stack[k] >= 0) & ~(present & (stack[k] == common))
+        out += f'<g class="kf{" k0" if k == 0 else ""}" style="animation-delay:-{((F - k) % F) * STEP:.2f}s">{runs(diff, stack[k])}</g>'
+    return f'<g class="{cls}">{out}</g>' if cls else out
+
+
+def petals(rnd, g, ox, oy, n):
+    """Falling petals, two pixels each: they fall a pixel per step, drift on the wind a pixel at a time, tumble (flat,
+    then on edge), land on the carpet and are gone."""
     css, svg = "", ""
-    for i in range(n):
-        x0 = rnd.uniform(-128, 104)
-        y0 = bottom(x0) + rnd.uniform(-4, 3)
-        fall = rnd.uniform(-3, 5) - y0
-        drift, amp, wav = rnd.uniform(14, 34), rnd.uniform(5, 10), rnd.uniform(1.6, 2.6)
-        spin = rnd.choice((-1, 1)) * rnd.uniform(300, 640)
-        ph = rnd.uniform(0, math.tau)
-        stops = []
-        for k in range(9):
-            t = k / 8
-            fy = fall * (.82 * t + .18 * t * t)
-            fx = drift * t + amp * math.sin(ph + math.tau * wav * t) - amp * math.sin(ph)
-            stops.append((round(t * 84), fx, fy, spin * t, 1 if 0 < k else 0))
-        css += f"@keyframes q{i}{{" + "".join(
-            f"{p}%{{transform:translate({f(x)}px,{f(y)}px) rotate({round(a)}deg);opacity:{o}}}" for p, x, y, a, o in stops)
-        lx, ly, la = stops[-1][1:4]
-        css += (f"92%{{opacity:1}}100%{{transform:translate({f(lx)}px,{f(ly)}px) rotate({round(la)}deg);opacity:0}}}}"
-                f".q{i}{{opacity:0;animation:q{i} {rnd.uniform(6.5, 10):.1f}s linear -{rnd.uniform(0, 10):.1f}s infinite}}")
-        fl = rnd.uniform(.5, 1.1)
-        svg += (f'<g transform="translate({f(x0)} {f(y0)})"><g class="q{i}"><g class="fp" style="animation-duration:{fl:.2f}s">'
-                f'<use href="#pt" fill="{rnd.choice(BLOOM[2:6])}"/></g></g></g>')
-    css += "@keyframes fp{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.2)}}.fp{animation:fp 1s ease-in-out infinite}"
+    for k in range(n):
+        x0 = rnd.uniform(-128, 100)
+        y0 = float(bottom(x0)) + rnd.uniform(4, 10)
+        i0, j0 = int((x0 - ox) / g), int((y0 - oy) / g)
+        fall = int((rnd.uniform(0, 5) - oy) / g) - j0
+        dur, land = rnd.uniform(6.5, 10), .86
+        drift, amp = rnd.uniform(10, 30) / g, rnd.uniform(3, 7) / g
+        wav, p0 = rnd.uniform(1.2, 2.2), rnd.uniform(0, math.tau)
+        xs, last = [], None
+        for s in range(201):
+            u = s / 200
+            xv = round(drift * u + amp * math.sin(p0 + math.tau * wav * u) - amp * math.sin(p0))
+            if xv != last:
+                xs.append((u * land * 100, xv))
+                last = xv
+        kx = "".join(f"{p:.1f}%{{transform:translateX({v}px)}}" for p, v in xs)
+        css += (f"@keyframes x{k}{{{kx}}}"
+                f"@keyframes y{k}{{0%{{transform:translateY(0);opacity:1;animation-timing-function:steps({fall},end)}}"
+                f"{land * 100:.0f}%{{transform:translateY({fall}px);opacity:1}}97%{{opacity:1}}"
+                f"100%{{transform:translateY({fall}px);opacity:0}}}}"
+                f".y{k},.x{k}{{animation:y{k} {dur:.1f}s step-end infinite}}.x{k}{{animation-name:x{k}}}")
+        c1, c2 = rnd.choice(((5, 3), (6, 4), (4, 2), (7, 4)))
+        flat = f'<path stroke="{PAL[c1]}" d="M0 .5h1"/><path stroke="{PAL[c2]}" d="M1 .5h1"/>'
+        edge = f'<path stroke="{PAL[c1]}" d="M0 .5h1"/><path stroke="{PAL[c2]}" d="M0 1.5h1"/>'
+        tb, dl = rnd.uniform(.45, .9), f"-{rnd.uniform(0, dur):.1f}s"
+        svg += (f'<g transform="translate({i0} {j0})"><g class="y{k}" style="animation-delay:{dl}">'
+                f'<g class="x{k}" style="animation-delay:{dl}"><g class="ta" style="animation-duration:{tb:.2f}s">{flat}</g>'
+                f'<g class="tb" style="animation-duration:{tb:.2f}s">{edge}</g></g></g></g>')
+    css += ("@keyframes ta{0%{opacity:1}50%{opacity:0}}@keyframes tb{0%{opacity:0}50%{opacity:1}}"
+            ".ta{animation:ta 1s step-end infinite}.tb{opacity:0;animation:tb 1s step-end infinite}")
     return css, svg
 
 
-def tree():
-    """(css, defs, svg) of the tree in its own units, trunk base at the origin."""
-    rnd = random.Random(SEED)
-    defs = symbols(rnd)
-
-    # the ground: a soft shadow and a carpet of fallen petals, thickest under the crown
-    ground = '<ellipse cy="3" rx="138" ry="8" fill="#1A1712" opacity=".09"/>'
-    carpet = {}
-    for _ in range(95):
-        x = rnd.triangular(-140, 140, rnd.uniform(-20, 40))
-        y = rnd.uniform(-1.5, 6) * (1 - abs(x) / 190)
-        carpet.setdefault(rnd.choice(BLOOM[1:7]), []).append(
-            f'<ellipse cx="{f(x)}" cy="{f(y + 1)}" rx="{f(rnd.uniform(1.6, 3))}" ry="{f(rnd.uniform(.8, 1.3))}"/>')
-    ground += "".join(f'<g fill="{c}">{"".join(v)}</g>' for c, v in sorted(carpet.items()))
-
-    # the crown, back to front: shade, rear leaves, limbs, front leaves, blossom clusters (shade first, sun last)
-    def lump(x):  # a lumpy crown edge
-        return 7 * math.sin(x / 17 + 1.3) + 4 * math.sin(x / 7.3)
-
-    xs = [-R + 8 + i * (2 * R - 16) / 40 for i in range(41)]
-    mass = "M" + pts((x, top(x) + 9 - lump(x) * .6) for x in xs[2:-2]) + " L" + pts((x, bottom(x) - 4) for x in xs[::-1][2:-2]) + "Z"
-    shade = f'<path d="{mass}" fill="{BLOOM[1]}"/>'
-    deep = ""
-    for _ in range(12):  # darker hollows inside the crown, for depth
-        x = rnd.uniform(-R + 30, R - 30)
-        deep += circle(x, rnd.uniform(top(x) + 26, bottom(x) - 12), rnd.uniform(7, 12))
-    shade += f'<path d="{deep}" fill="{BLOOM[0]}"/>'
-
-    def ferns(count, ylo, yhi):
-        g = {}
-        for _ in range(count):
-            x = rnd.uniform(-R + 6, R - 6)
-            y = bottom(x) + rnd.uniform(ylo, yhi)
-            v = min(5, max(0, int(3 + x / R * 2.4 + rnd.uniform(-1.6, 1.6))))  # fronds lean outward
-            c = LEAF[min(4, max(0, int(rnd.triangular(0, 5, 2.6))))]
-            g.setdefault(c, []).append(f'<use href="#n{v}" x="{f(x)}" y="{f(y)}"/>')
-        return "".join(f'<g fill="{c}">{"".join(v)}</g>' for c, v in sorted(g.items(), key=lambda kv: LEAF.index(kv[0])))
-
-    back_ferns = ferns(120, -14, 1)
-    front_ferns = ferns(46, -8, 4)
-
-    clusters = []
-    while len(clusters) < 380:
-        x = rnd.uniform(-R, R)
-        if len(clusters) < 70:  # first the outline, so the crown's edge is all blossom
-            y = top(x) - lump(x) * .6 + rnd.uniform(0, 10)
-        else:
-            y = rnd.uniform(top(x) - lump(x) * .6 - 2, bottom(x) - 3)
-        h = (y - (top(x) - 6)) / (bottom(x) - top(x) + 6)  # 0 at the crown, 1 underneath
-        light = (1 - h) * .78 + (-x / R) * .16 + rnd.uniform(-.12, .12) + .1  # sun from the upper left
-        tone = min(7, max(1, round(light * 7.4)))
-        clusters.append((tone, y, x, rnd.randrange(4)))
-    clusters.sort()
-    layers = {"": [], "r1": [], "r2": []}  # most clusters move with the crown; two sets rustle on top of it
-    for tone, y, x, v in clusters:
-        key = "" if tone < 4 or rnd.random() < .4 else rnd.choice(("r1", "r2"))
-        layers[key].append((tone, f'<use href="#b{v}" x="{f(x)}" y="{f(y)}"/>'))
-
-    def by_tone(items):
-        out, cur = "", None
-        for tone, u in items:
-            if tone != cur:
-                out += ("</g>" if cur is not None else "") + f'<g fill="{BLOOM[tone]}" color="{STAMEN if tone > 3 else BLOOM[min(7, tone + 3)]}">'
-                cur = tone
-            out += u
-        return out + ("</g>" if cur is not None else "")
-
-    # glints: single sunlit flowers along the crown that brighten and dim out of step
-    glints = ""
-    for i in range(16):
-        x = rnd.uniform(-R + 20, R - 30)
-        y = top(x) + rnd.uniform(4, 22)
-        glints += (f'<use class="tw" href="#fl" x="{f(x)}" y="{f(y)}" fill="{rnd.choice(BLOOM[6:])}" '
-                   f'style="animation-duration:{rnd.uniform(2.4, 4.2):.1f}s;animation-delay:-{rnd.uniform(0, 4):.1f}s"/>')
-
-    fall_css, petals = falls(rnd, 16)
-
-    css = (f"@keyframes sw{{from{{transform:rotate(-.9deg)}}to{{transform:rotate(.9deg)}}}}"
-           f".sw{{transform-origin:{FORK[0]}px {FORK[1]}px;animation:sw 6s ease-in-out infinite alternate}}"
-           "@keyframes r1{from{transform:translate(-1.4px,.4px)}to{transform:translate(1.2px,-.6px)}}"
-           "@keyframes r2{from{transform:translate(1.1px,-.5px)}to{transform:translate(-1.3px,.5px)}}"
-           ".r1{animation:r1 2.7s ease-in-out infinite alternate}.r2{animation:r2 3.4s ease-in-out -1.2s infinite alternate}"
-           "@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}.tw{animation:tw 3s ease-in-out infinite}"
-           + fall_css)
-    svg = (ground + bark(ROOTS) + bark(TRUNK)
-           + '<g class="sw">' + shade + back_ferns + bark(LIMBS) + front_ferns
-           + by_tone(layers[""]) + f'<g class="r1">{by_tone(layers["r1"])}</g><g class="r2">{by_tone(layers["r2"])}</g>'
-           + glints + '</g>' + petals)
-    return css, defs, svg
-
-
-def placed(cx, base, s):
-    """The tree with its trunk base at (cx, base), s card units to one tree unit. Returns (css, defs, svg)."""
-    css, defs, svg = tree()
-    return css, defs, f'<g aria-hidden="true" transform="translate({f(cx)} {f(base)}) scale({s})">{svg}</g>'
+def placed(cx, base, s, g=2.5, n_petals=10):
+    """The tree with its trunk base at (cx, base) on the card, s card units per tree unit, art pixels g tree units
+    wide. Returns (css, defs, svg)."""
+    L, (ox, oy, W, H) = draw(g)
+    F = FRAMES
+    # shimmer: frame k shows during its own slot of the loop. Wind: the crown's top band, then its middle, then the
+    # leaves shift a whole pixel downwind and back, each a beat behind the one above; the underside holds still
+    css = (f"@keyframes kf{{0%{{opacity:1}}{100 / F:.3f}%{{opacity:0}}100%{{opacity:0}}}}"
+           f".kf{{opacity:0;animation:kf {F * STEP:.2f}s step-end infinite}}.k0{{opacity:1}}"
+           "@keyframes sw{0%{transform:translateX(0)}18%{transform:translateX(1px)}46%{transform:translateX(0)}"
+           "64%{transform:translateX(-1px)}86%{transform:translateX(0)}}"
+           ".s0{animation:sw 4.2s step-end infinite}.s1{animation:sw 4.2s step-end -3.6s infinite}"
+           ".s2{animation:sw 4.2s step-end -3s infinite}")
+    body = (runs(L["static"] >= 0, L["static"]) + frames_svg(L["leaves"], "s2") + runs(L["limbs"] >= 0, L["limbs"])
+            + frames_svg(L["bands"][2], "") + frames_svg(L["bands"][1], "s1") + frames_svg(L["bands"][0], "s0"))
+    pcss, psvg = petals(random.Random(SEED + 1), g, ox, oy, n_petals)
+    svg = (f'<g aria-hidden="true" transform="translate({cx + ox * s:.2f} {base + oy * s:.2f}) scale({g * s:g})" '
+           f'shape-rendering="crispEdges" fill="none">{body}{psvg}</g>')
+    return css + pcss, "", svg
 
 
 if __name__ == "__main__":  # a standalone preview: python3 src/poinciana.py > tree.svg
     css, defs, svg = placed(170, 236, 1)
     print(f'<svg xmlns="http://www.w3.org/2000/svg" width="340" height="250" viewBox="0 0 340 250"><style>{css}</style>'
-          f'<defs>{defs}</defs><rect width="340" height="250" fill="#E7E2D5"/>{svg}</svg>')
+          f'<rect width="340" height="250" fill="#E7E2D5"/>{svg}</svg>')

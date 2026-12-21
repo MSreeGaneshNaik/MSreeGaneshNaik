@@ -13,9 +13,6 @@ from mix import (mouse_fx, pin_icon, PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SO
                  portrait, header, row, about, link_chip)
 from common import (INK, PLASTER, FAMILY, GH, SITE, esc, svg_doc, engraving, ring, chip, arrow_ne, wrap_text)
 from boot import glitch_css, cursor
-import poinciana
-
-M_TREE_S = 0.34  # the phone card's flame tree, in card units per tree unit (about 100 wide beside the quote)
 
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo root: writes readme.md and assets/
 # Asset URLs are pinned to the commit that holds them (ASSET_REF), so a push shows up at once: a commit's files never
@@ -249,11 +246,8 @@ def m_about():
         body += dm(x, y, l, size=FS, fill=INK)
         y += lh
     H = y - lh + 30
-    # the flame tree, small, in the space right of the blockquote; its petals land just above the bio
-    s = M_TREE_S
-    css, defs, tree = poinciana.placed(W - 16 - poinciana.R * s, y_h + 36 + 3 * lh + 12, s)
-    body = f'<rect width="{W}" height="{H}" rx="16" fill="{PLASTER}"/>' + body + tree
-    return svg_doc(W, H, body, css, "A polymath. " + QUOTE + " " + BIO, defs)
+    body = f'<rect width="{W}" height="{H}" rx="16" fill="{PLASTER}"/>' + body
+    return svg_doc(W, H, body, "", "A polymath. " + QUOTE + " " + BIO)
 
 
 def m_chip(label):
