@@ -15,7 +15,7 @@ PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026; MouseMoo
     # replaced chandrayaan-anatomy and went second, ahead of BloomType, 31 Dec), descriptions from each repo's About and README
     dict(icon="wheel", icon_at=((464, 62), (305, 42)), key="convmog", name="convmog", lang="Swift", color=RRED,
          desc="Shift-drag any file on your Mac and a glass wheel of formats appears. Drop to convert, locally."),
-    dict(icon="notch", icon_at=((464, 64), (305, 44)), key="notch", name="the-notch", lang="Swift", color=RRED,
+    dict(icon="notch", icon_at=((464, 58), (305, 44)), key="notch", name="the-notch", lang="Swift", color=RRED,
          desc="Click the black notch at the top of your Mac and music, sound, files and timers open out of it."),
     dict(icon="bloom", icon_at=((464, 62), (305, 42)), key="bloomtype", name="BloomType", lang="HTML", color=RRED,
          desc="Type a word. A garden grows around it, then export it as a looping video, PNGs or an embed."),
@@ -82,7 +82,7 @@ def mouse_fx(W, H, way, s=0.6, delay=0.6, loop=12):
 
 def pin_icon(kind, x, y, delay):
     """The small vector loop in the empty corner of a pinned card, in the MouseMood pointer's ink, red and amber, kept
-    simple: convmog's format wheel steps round a file, the-notch's notch springs open into its panel and the volume slides,
+    simple: convmog's format wheel steps round a file, the-notch's laptop screen opens its notch into the panel and the volume slides,
     BloomType's flower grows and blooms, a dot orbits a moon. Returns (css, svg); reduced motion leaves each still and
     whole (the notch open)."""
     ink, red, amber = MM_INK, MM_RED, MM_AMBER
@@ -111,23 +111,27 @@ def pin_icon(kind, x, y, delay):
                f'<path class="blf" d="M0 9c-5 -1 -8 -4 -8 -7 4 0 7 2 8 7z" fill="{ink}" fill-opacity=".35"/>'
                f'<g transform="translate(0 -9)"><g class="bfl"><g fill="none" stroke="{ink}" stroke-opacity=".55" stroke-width="1">'
                f'{petals}</g><circle r="1.8" fill="{amber}"/></g></g></g>')
-    elif kind == "notch":  # the top edge of a Mac screen; its black notch springs open into the panel, then closes
+    elif kind == "notch":  # a laptop screen; its black notch springs open into the panel, the volume slides, it closes
         loop = 6
-        css = ("@keyframes npo{0%,14%{transform:scale(.34,.2)}21%{transform:scale(1.06,1.1)}25%,80%{transform:scale(1)}"
-               "87%,100%{transform:scale(.34,.2)}}"
+        css = ("@keyframes npo{0%,14%{transform:scale(.31,.24)}21%{transform:scale(1.06,1.1)}25%,80%{transform:scale(1)}"
+               "87%,100%{transform:scale(.31,.24)}}"
                "@keyframes npc{0%,25%{opacity:0}30%,75%{opacity:1}79%,100%{opacity:0}}"
-               "@keyframes npk{0%,32%{transform:translateX(0)}46%,58%{transform:translateX(13px)}70%,100%{transform:translateX(6px)}}"
+               "@keyframes npk{0%,32%{transform:translateX(0)}46%,58%{transform:translateX(11px)}70%,100%{transform:translateX(5px)}}"
                f".npo{{transform-box:fill-box;transform-origin:50% 0;animation:npo {loop}s cubic-bezier(.3,.7,.3,1) {delay:.2f}s infinite both}}"
                f".npc{{animation:npc {loop}s linear {delay:.2f}s infinite both}}"
                f".npk{{animation:npk {loop}s cubic-bezier(.45,0,.2,1) {delay:.2f}s infinite both}}")
-        tabs = "".join(f'<circle cx="{tx}" cy="-7" r="1.3" fill="{c}"/>' for tx, c in
-                       ((-9, red), (-3, PLASTER), (3, PLASTER), (9, PLASTER)))
-        svg = (g + f'<path d="M-27 -14h54" stroke="{ink}" stroke-opacity=".3" stroke-width="1" stroke-linecap="round"/>'
-               f'<path class="npo" d="M-20 -14h40v19a7 7 0 0 1 -7 7h-26a7 7 0 0 1 -7 -7z" fill="{ink}"/>'
+        tabs = "".join(f'<circle cx="{tx}" cy="-11.5" r="1.1" fill="{c}"/>' for tx, c in
+                       ((-7.5, red), (-2.5, PLASTER), (2.5, PLASTER), (7.5, PLASTER)))
+        svg = (g +  # the lid with rounded top corners, and the base it hinges on, a little wider
+               f'<path d="M-27 15v-26.5a4.5 4.5 0 0 1 4.5 -4.5h45a4.5 4.5 0 0 1 4.5 4.5v26.5z" fill="none" stroke="{ink}" '
+               'stroke-opacity=".45" stroke-width="1.2" stroke-linejoin="round"/>'
+               f'<path d="M-31 17.5h62" stroke="{ink}" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>'
+               # the notch hangs from the top of the screen and opens into the panel
+               f'<path class="npo" d="M-16 -16h32v9a6 6 0 0 1 -6 6h-20a6 6 0 0 1 -6 -6z" fill="{ink}"/>'
                f'<g class="npc"><g fill-opacity=".55">{tabs}</g>'
-               f'<path d="M-12 4h24" stroke="{PLASTER}" stroke-opacity=".3" stroke-width="1.6" stroke-linecap="round"/>'
-               f'<g class="npk"><path d="M-12 4h6" stroke="{amber}" stroke-width="1.6" stroke-linecap="round"/>'
-               f'<circle cx="-6" cy="4" r="2.6" fill="{amber}"/></g></g></g>')
+               f'<path d="M-10 -5.5h20" stroke="{PLASTER}" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="round"/>'
+               f'<g class="npk"><path d="M-10 -5.5h5" stroke="{amber}" stroke-width="1.4" stroke-linecap="round"/>'
+               f'<circle cx="-5" cy="-5.5" r="2.2" fill="{amber}"/></g></g></g>')
     else:  # moon: the two halves of an orbit a quarter turn apart make the dot go round
         css = ("@keyframes cox{from{transform:translateX(-24px)}to{transform:translateX(24px)}}"
                "@keyframes coy{from{transform:translateY(-10px)}to{transform:translateY(10px)}}"
