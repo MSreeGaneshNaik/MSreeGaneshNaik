@@ -13,13 +13,13 @@ LINKEDIN = "https://www.linkedin.com/in/m-sree-ganesh/"  # from the portfolio's 
 
 PINS = [  # the four repos Boss chose for his pinned rows (18 Nov 2026; MouseMood replaced voice-to-mind 19 Dec; the-notch
     # replaced chandrayaan-anatomy and went second, ahead of BloomType, 31 Dec), descriptions from each repo's About and README
-    dict(icon="wheel", icon_at=((464, 62), (305, 42)), key="convmog", name="convmog", lang="Swift", color=RRED,
+    dict(icon="wheel", icon_at=((464, 62), (305, 42)), key="convmog", name="convmog", lang="Swift",
          desc="Shift-drag any file on your Mac and a glass wheel of formats appears. Drop to convert, locally."),
-    dict(icon="notch", icon_at=((464, 58), (305, 44)), key="notch", name="the-notch", lang="Swift", color=RRED,
+    dict(icon="notch", icon_at=((464, 58), (305, 44)), key="notch", name="the-notch", lang="Swift",
          desc="Click the black notch at the top of your Mac and music, sound, files and timers open out of it."),
-    dict(icon="bloom", icon_at=((464, 62), (305, 42)), key="bloomtype", name="BloomType", lang="HTML", color=RRED,
+    dict(icon="bloom", icon_at=((464, 62), (305, 42)), key="bloomtype", name="BloomType", lang="HTML",
          desc="Type a word. A garden grows around it, then export it as a looping video, PNGs or an embed."),
-    dict(key="mousemood", name="MouseMood", lang="TypeScript", color=RGREEN,
+    dict(key="mousemood", name="MouseMood", lang="TypeScript",
          desc="An 8 KB model reads the mouse and says, live, when someone looks frustrated, confused, lost or stuck.",
          # a small copy of MouseMood's own pointer wanders the card's empty space: start, glide, rage-press spot,
          # circling centre with its radii, exit (card units, desktop then phone)
@@ -82,9 +82,9 @@ def mouse_fx(W, H, way, s=0.6, delay=0.6, loop=12):
 
 def pin_icon(kind, x, y, delay):
     """The small vector loop in the empty corner of a pinned card, in the MouseMood pointer's ink, red and amber, kept
-    simple: convmog's format wheel steps round a file, the-notch's laptop screen opens its notch into the panel and the volume slides,
-    BloomType's flower grows and blooms, a dot orbits a moon. Returns (css, svg); reduced motion leaves each still and
-    whole (the notch open)."""
+    simple: convmog's format wheel steps round a file, the-notch's laptop screen opens its notch into the panel and the
+    volume slides, BloomType's flower grows and blooms. Returns (css, svg); reduced motion leaves each still and whole
+    (the notch open)."""
     ink, red, amber = MM_INK, MM_RED, MM_AMBER
     g = f'<g aria-hidden="true" transform="translate({x} {y})">'
     if kind == "wheel":
@@ -132,16 +132,8 @@ def pin_icon(kind, x, y, delay):
                f'<path d="M-10 -5.5h20" stroke="{PLASTER}" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="round"/>'
                f'<g class="npk"><path d="M-10 -5.5h5" stroke="{amber}" stroke-width="1.4" stroke-linecap="round"/>'
                f'<circle cx="-5" cy="-5.5" r="2.2" fill="{amber}"/></g></g></g>')
-    else:  # moon: the two halves of an orbit a quarter turn apart make the dot go round
-        css = ("@keyframes cox{from{transform:translateX(-24px)}to{transform:translateX(24px)}}"
-               "@keyframes coy{from{transform:translateY(-10px)}to{transform:translateY(10px)}}"
-               f".cox{{animation:cox 2.5s ease-in-out {delay:.2f}s infinite alternate both}}"
-               f".coy{{animation:coy 2.5s ease-in-out {delay - 1.25:.2f}s infinite alternate both}}")
-        svg = (g + f'<g transform="rotate(-14)"><ellipse rx="24" ry="10" fill="none" stroke="{ink}" stroke-opacity=".3" '
-               f'stroke-width="1" stroke-dasharray="2 3"/><g class="cox"><g class="coy"><circle r="2" fill="{red}"/></g></g></g>'
-               f'<circle r="8" fill="{PLASTER}" stroke="{ink}" stroke-opacity=".6" stroke-width="1.1"/>'
-               f'<circle cx="-2.5" cy="-2" r="1.6" fill="{ink}" fill-opacity=".22"/>'
-               f'<circle cx="3" cy="2.5" r="1.1" fill="{ink}" fill-opacity=".22"/></g>')
+    else:
+        raise ValueError(f"no pinned-card icon called {kind!r}")
     return css, svg
 
 

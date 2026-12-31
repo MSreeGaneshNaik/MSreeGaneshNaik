@@ -284,14 +284,14 @@ def readme():
     L.append(f'<a href="{SITE}">' + pic("none.svg", "m-portrait.svg", "100%", "right", port_alt) + '</a>')
     L.append(f'<a href="{GH}?tab=repositories">' + pic("none.svg", "m-header.svg", "100%", "right", "ls --pinned") + '</a>')
     for i, p in enumerate(PINS):
-        L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic("none.svg", f"m-{i + 1}-{p['key']}.svg", "100%", "right",
+        L.append(f'<a href="{GH}/{p["name"]}">' + pic("none.svg", f"m-{i + 1}-{p['key']}.svg", "100%", "right",
                                                                   f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
     # desktop: the pinned column floats right, flush with the about card's right edge (a right float's 20px padding
     # sits on its left, in the gutter), and the portrait is inline beside it, flush left with no padding
     for sfx, pct, _, hide in PINNED_SETS:
         L.append(f'<a href="{GH}?tab=repositories">' + pic_hidden(f"header{sfx}.svg", hide, pct, "right", "ls --pinned") + '</a>')
         for i, p in enumerate(PINS):
-            L.append(f'<a href="{GH}/{p.get("repo", p["name"])}">' + pic_hidden(f"{i + 1}-{p['key']}{sfx}.svg", hide, pct, "right",
+            L.append(f'<a href="{GH}/{p["name"]}">' + pic_hidden(f"{i + 1}-{p['key']}{sfx}.svg", hide, pct, "right",
                                                                              f'{esc(p["name"])}: {esc(p["desc"])}') + '</a>')
     L.append(f'<a href="{SITE}">' + pic("portrait.svg", "none.svg", P_PCT, None, port_alt) + '</a><br>')
     # the about card starts the next line, one line gap under the portrait; the links follow it in the same paragraph
