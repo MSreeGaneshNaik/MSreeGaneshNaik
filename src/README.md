@@ -15,6 +15,7 @@ python3 src/mobile.py          # rewrites readme.md and assets/
 | `mix.py` | The desktop cards: portrait, `ls --pinned` bar, pinned repos, about, links |
 | `camp.py` | The about card's pixel art, drawn as vector squares: paper lanterns swinging in the top corners and a camp in the bottom right (tent, campfire with a kettle on a tripod, supply barrels) with stepped flames, firelight, embers, smoke and steam (`python3 src/camp.py > camp.svg` previews it alone) |
 | `certs.py`, `certs.json`, `certs_img/` | The certifications: each certificate image, linked to its verification page |
+| `skills.py` | The Claude skills: its `ls` bar and a full-width card per skill, each linked to its repo. Crawlfire's card plays a small looping crawl |
 | `yearbook.py`, `yearbook/hero.svg` | The yearbook section: its `open` bar (to the repo) and its hero on a plaster card (to the live site) |
 | `boot.py` | The portrait glitch timing and the line cursor |
 | `common.py` | Font subsetting, the engraving, shared drawing helpers |

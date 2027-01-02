@@ -8,6 +8,7 @@ and the phone pieces swap in; above it, the reverse. Floats keep the hidden piec
 import os, re
 import mix
 import certs as C
+import skills as S
 import yearbook as Y
 from mix import (mouse_fx, pin_icon, PINS, QUOTE, BIO, LINKEDIN, DMW, P2, UM, SOFT, RRED, RGREEN, GLOW, dm, traffic,
                  portrait, header, row, about, link_chip)
@@ -315,8 +316,14 @@ def readme():
         for i, c in enumerate(certs):
             L.append(f'<a href="{c["url"]}">' + pic("none.svg", f"m-{C.slug(i, c)}.svg", "100%", "right", esc(C.label(c))) + '</a>')
         L += ["</p>", ""]
+    # the Claude skills: full-width pieces one line apart, like the yearbook; the bar and each card open the repo
+    L.append("<p>" + f'<a href="{S.SKILLS[0]["url"]}">' + pic("skills-header.svg", "m-skills-header.svg", "100%", None, esc(S.CMD)) + '</a>')
+    for s in S.SKILLS:
+        L[-1] += "<br>"  # one paragraph down to the yearbook, so the gap above both bars is the same
+        L.append(f'<a href="{s["url"]}">' + pic(f"skill-{s['key']}.svg", f"m-skill-{s['key']}.svg", "100%", None, esc(S.label(s))) + '</a>')
+    L[-1] += "<br>"
     # the yearbook: its bar opens the repo, its card opens the live site
-    L += ["<p>" + f'<a href="{Y.REPO}">' + pic("yb-header.svg", "m-yb-header.svg", "100%", None, Y.CMD) + '</a><br>',
+    L += [f'<a href="{Y.REPO}">' + pic("yb-header.svg", "m-yb-header.svg", "100%", None, Y.CMD) + '</a><br>',
           f'<a href="{Y.SITE}">' + pic("yearbook.svg", "m-yearbook.svg", "100%", None, esc(Y.ALT)) + '</a></p>', ""]
     return "\n".join(L)
 
@@ -372,6 +379,11 @@ def main():
             files[f"{C.slug(i, c)}.svg"] = pad_top(C.desk(i, c), CERT_GAP)  # same gutter under the bar and between rows
             files[f"m-{C.slug(i, c)}.svg"] = pad_bottom(C.mobile(i, c), 10)
     # gutters in each card's own units: 20px on desktop (a 1014-unit card at 846px), 8.6px on a phone (360 at 308px)
+    files["skills-header.svg"] = hairline(pad_top(S.header(), YB_HEAD_GAP), -21, 0, 853, "t")
+    files["m-skills-header.svg"] = hairline(pad_top(S.m_header(), M_YB_HEAD_GAP), -17, 0, 360, "t")
+    for s in S.SKILLS:
+        files[f"skill-{s['key']}.svg"] = pad_top(S.desk(s), (20 - LINE_GAP) * 853 / 846)
+        files[f"m-skill-{s['key']}.svg"] = pad_top(S.mobile(s), max(0, (8.6 - LINE_GAP) * 360 / 308))
     files["yb-header.svg"] = hairline(pad_top(Y.header(), YB_HEAD_GAP), -21, 0, 853, "t")
     files["yearbook.svg"] = pad_top(Y.desk(), (20 - LINE_GAP) * 1014 / 846)
     files["m-yb-header.svg"] = hairline(pad_top(Y.m_header(), M_YB_HEAD_GAP), -17, 0, 360, "t")

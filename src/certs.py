@@ -54,9 +54,9 @@ def thumb(c, width, q=80):
 
 
 # ------------------------------------------------------------------ the ink bar, typed like `ls --pinned`
-def bar(W, H, fs, x0, cmd=CMD):
+def bar(W, H, fs, x0, cmd=CMD, user="msgn@github"):
     cw = fs * DMW
-    parts = [("msgn@github", RGREEN), (":", SOFT), ("~", PLASTER), ("$ ", SOFT)]
+    parts = [(user, RGREEN), (":", SOFT), ("~", PLASTER), ("$ ", SOFT)]
     spans, x = "", x0
     for s, col in parts:
         spans += f'<tspan fill="{col}">{esc(s)}</tspan>'
